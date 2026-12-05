@@ -1,0 +1,6 @@
+DROP POLICY "pro manages own patients" ON public.patients;
+CREATE POLICY "pros manage all patients" ON public.patients FOR ALL TO authenticated USING (public.has_role(auth.uid(),'professional')) WITH CHECK (public.has_role(auth.uid(),'professional'));
+DROP POLICY "pro manages own diets" ON public.diets;
+CREATE POLICY "pros manage all diets" ON public.diets FOR ALL TO authenticated USING (public.has_role(auth.uid(),'professional')) WITH CHECK (public.has_role(auth.uid(),'professional') AND professional_id = auth.uid());
+CREATE OR REPLACE FUNCTION public.owns_diet(_diet_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT public.has_role(auth.uid(),'professional') AND EXISTS (SELECT 1 FROM public.diets WHERE id = _diet_id) $$;
+CREATE OR REPLACE FUNCTION public.can_view_diet(_diet_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT public.has_role(auth.uid(),'professional') OR EXISTS (SELECT 1 FROM public.diets d JOIN public.patients p ON p.id = d.patient_id WHERE d.id = _diet_id AND p.user_id = auth.uid()) $$;

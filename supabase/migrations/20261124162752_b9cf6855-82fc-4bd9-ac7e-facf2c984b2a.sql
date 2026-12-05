@@ -1,0 +1,1 @@
+ALTER TABLE public.workout_logs ADD COLUMN IF NOT EXISTS details jsonb; NOTIFY pgrst, 'reload schema';

@@ -1,0 +1,1 @@
+CREATE POLICY "pros update all foods" ON public.foods FOR UPDATE TO authenticated USING (public.has_role(auth.uid(), 'professional'::app_role)) WITH CHECK (public.has_role(auth.uid(), 'professional'::app_role));

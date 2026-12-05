@@ -1,0 +1,11 @@
+REVOKE EXECUTE ON FUNCTION public.has_role(uuid, public.app_role) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.can_access_patient(uuid) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.can_view_diet(uuid) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.owns_diet(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.has_role(uuid, public.app_role) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_access_patient(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_view_diet(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.owns_diet(uuid) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.link_patient_user() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;

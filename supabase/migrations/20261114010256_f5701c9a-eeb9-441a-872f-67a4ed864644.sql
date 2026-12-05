@@ -1,0 +1,2 @@
+CREATE POLICY shared_recipes_read ON public.snack_options FOR SELECT TO authenticated USING (category = 'Receitas');
+CREATE POLICY shared_recipe_items_read ON public.snack_option_items FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.snack_options s WHERE s.id = snack_id AND s.category = 'Receitas'));

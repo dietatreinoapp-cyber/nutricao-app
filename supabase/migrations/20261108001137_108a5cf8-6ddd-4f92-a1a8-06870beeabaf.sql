@@ -1,0 +1,1 @@
+ALTER TABLE public.patients ADD COLUMN IF NOT EXISTS weight_goal_end_date date, ADD COLUMN IF NOT EXISTS weight_goal_target_kg numeric;

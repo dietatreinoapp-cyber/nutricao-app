@@ -1,0 +1,1 @@
+ALTER TABLE public.diets ADD COLUMN IF NOT EXISTS water_intake text, ADD COLUMN IF NOT EXISTS free_meal text, ADD COLUMN IF NOT EXISTS supplements text, ADD COLUMN IF NOT EXISTS general_guidelines text;

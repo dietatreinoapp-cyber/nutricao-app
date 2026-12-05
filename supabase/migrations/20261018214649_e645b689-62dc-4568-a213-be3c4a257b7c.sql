@@ -1,0 +1,1 @@
+DELETE FROM public.weight_logs a USING public.weight_logs b WHERE a.patient_id = b.patient_id AND a.logged_on = b.logged_on AND a.created_at < b.created_at; CREATE UNIQUE INDEX weight_logs_patient_date_unique ON public.weight_logs (patient_id, logged_on);

@@ -1,0 +1,2 @@
+ALTER TABLE public.snack_options ADD COLUMN IF NOT EXISTS category text;
+ALTER TABLE public.meal_snack_options ADD COLUMN IF NOT EXISTS variation_index smallint CHECK (variation_index IS NULL OR variation_index BETWEEN 0 AND 2);

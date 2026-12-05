@@ -1,0 +1,1 @@
+ALTER TABLE public.diets ADD COLUMN IF NOT EXISTS weight_corrected boolean NOT NULL DEFAULT false;

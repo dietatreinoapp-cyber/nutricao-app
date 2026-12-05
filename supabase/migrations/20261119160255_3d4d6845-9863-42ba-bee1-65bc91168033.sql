@@ -1,0 +1,1 @@
+ALTER TABLE public.meal_snack_options ADD COLUMN IF NOT EXISTS custom_items jsonb;
