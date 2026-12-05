@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Dumbbell, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { TRAINING_DIARY_URL } from "@/lib/partner-apps";
+import { TRAINING_DIARY_URL, resolveNutritionAppOrigin } from "@/lib/partner-apps";
 import { createTrainingLoginToken } from "@/lib/training-sso.functions";
 import { watchTrainingResume } from "@/lib/training-resume";
 import { isNonCurrentDiaryDate } from "@/lib/diary";
@@ -39,7 +39,7 @@ export function TrainingSheetEmbed({ openRequest = 0, selectedDate, placement = 
       if (id !== requestId.current) return;
       if (!token) throw new Error("Training login unavailable");
       const theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
-      const params = new URLSearchParams({ embed: "1", theme });
+      const params = new URLSearchParams({ embed: "1", theme, parent: resolveNutritionAppOrigin() });
       if (selectedDate) params.set("date", selectedDate);
       setSrc(`${TRAINING_DIARY_URL}/?${params.toString()}#sso=${encodeURIComponent(token)}`);
     } catch {

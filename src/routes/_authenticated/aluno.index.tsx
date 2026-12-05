@@ -163,7 +163,12 @@ function Today() {
       {isLoading && <p className="text-muted-foreground">Carregando...</p>}
       <DiaryCarousel
         activeKey={tab}
-        onChange={setTab}
+        onChange={(key) => {
+          setTab(key);
+          if (key === "treino" && !allowsManualWorkouts((patient as { service_type?: string } | undefined)?.service_type)) {
+            setTrainingOpenRequest((request) => request + 1);
+          }
+        }}
         onTabClick={(key) => {
           if (key === "treino" && !allowsManualWorkouts((patient as { service_type?: string } | undefined)?.service_type)) {
             setTrainingOpenRequest((request) => request + 1);
