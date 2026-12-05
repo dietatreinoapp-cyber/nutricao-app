@@ -42,7 +42,7 @@ CREATE TRIGGER pro_notify_checkin AFTER INSERT ON public.weekly_checkins FOR EAC
 
 CREATE OR REPLACE FUNCTION public.kick_push_dispatch_pro() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  PERFORM net.http_post(url := 'https://nutrition-hub-kit.lovable.app/api/public/push/dispatch', headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb);
+  PERFORM net.http_post(url := 'https://dietaetreino.app.br/api/public/push/dispatch', headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb);
   RETURN NEW;
 END $$;
 REVOKE EXECUTE ON FUNCTION public.kick_push_dispatch_pro() FROM PUBLIC, anon, authenticated;

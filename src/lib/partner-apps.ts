@@ -1,5 +1,5 @@
 // Apps parceiros abertos em nova aba / embed pelo ambiente do paciente.
-const DEFAULT_TRAINING_DIARY_URL = "https://nimble-supa-flow.lovable.app";
+const DEFAULT_TRAINING_DIARY_URL = "https://treino.dietaetreino.app.br";
 
 function resolveTrainingDiaryUrl(): string {
   const raw =

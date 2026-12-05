@@ -24,7 +24,7 @@ CREATE EXTENSION IF NOT EXISTS pg_cron;
 CREATE OR REPLACE FUNCTION public.kick_push_dispatch() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   IF NEW.available_at <= now() + interval '1 minute' THEN
-    PERFORM net.http_post(url := 'https://nutrition-hub-kit.lovable.app/api/public/push/dispatch', headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb);
+    PERFORM net.http_post(url := 'https://dietaetreino.app.br/api/public/push/dispatch', headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb);
   END IF;
   RETURN NEW;
 END $$;
@@ -33,4 +33,4 @@ CREATE TRIGGER notifications_push AFTER INSERT ON public.patient_notifications F
 
 -- Hourly backstop for notices scheduled for a later time.
 SELECT cron.schedule('push-dispatch-hourly', '0 * * * *',
- $$ SELECT net.http_post(url := 'https://nutrition-hub-kit.lovable.app/api/public/push/dispatch', headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb) $$);
+ $$ SELECT net.http_post(url := 'https://dietaetreino.app.br/api/public/push/dispatch', headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb) $$);
