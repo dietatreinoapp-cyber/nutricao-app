@@ -11,6 +11,8 @@ import navDiario from "@/assets/nav-diario.png.asset.json";
 import navCompras from "@/assets/nav-compras.png.asset.json";
 import navPerfil from "@/assets/nav-perfil.png.asset.json";
 import { useQuery } from "@tanstack/react-query";
+import { TrainingEmbedChromeProvider, useTrainingEmbedChrome } from "@/components/TrainingEmbedChrome";
+import { cn } from "@/lib/utils";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, useSidebar,
@@ -65,40 +67,14 @@ function Layout() {
 
   if (role !== "professional") {
     return (
-      <div className="flex min-h-screen flex-col bg-background">
-        <header className="flex h-16 items-center justify-between border-b border-header-line px-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span role="img" aria-label="Caio Correa Goulart" className="icon-mask block h-9 w-9 shrink-0 text-brand-ink" style={{ maskImage: `url(${logoMark.url})`, WebkitMaskImage: `url(${logoMark.url})` }} />
-            <p className="truncate font-display text-xl font-medium text-ink">{myPatient?.full_name ?? ""}</p>
-          </div>
-          <PatientHeaderActions onSignOut={signOut} />
-        </header>
-        <main className="min-w-0 flex-1 p-4 pb-24 sm:p-6 sm:pb-24 md:p-8 md:pb-24">
-          {myPatient?.access_blocked ? (
-            <div className="mx-auto mt-16 max-w-md space-y-4 rounded-2xl border bg-card p-8 text-center">
-              <img src={logoSymbol.url} alt="" className="mx-auto h-14 w-14 object-contain" />
-              <h1 className="font-display text-2xl font-bold">Seu plano expirou</h1>
-              <p className="text-muted-foreground">O acesso ao app está pausado no momento. Fale com seu treinador/nutricionista para renovar e voltar a acessar sua dieta e seus treinos.</p>
-              <button onClick={signOut} className="text-sm font-medium text-accent underline">Sair</button>
-            </div>
-          ) : <Outlet />}
-        </main>
-        {!myPatient?.access_blocked && <nav className="fixed inset-x-0 bottom-0 z-40 bg-transparent backdrop-blur-sm">
-          <div className="mx-auto flex max-w-lg items-stretch justify-around">
-            {studentNav.map((item) => {
-              const active = (item.to === "/aluno" ? pathname === "/aluno" || pathname === "/aluno/" : pathname === item.to || pathname.startsWith(item.to + "/"));
-              const cls = `flex flex-1 flex-col items-center gap-1 py-2 font-sans text-[11px] bg-transparent text-[#1D473B] dark:text-[#F25830] ${active ? "font-bold" : "font-normal"}`;
-              const inner = (
-                <>
-                  <span aria-hidden className={`icon-mask block bg-current transition-all ${active ? "h-10 w-12" : "h-8 w-10"}`} style={{ maskImage: `url(${item.img})`, WebkitMaskImage: `url(${item.img})`, maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskPosition: "center", WebkitMaskPosition: "center" }} />
-                  <span>{item.label}</span>
-                </>
-              );
-              return <Link key={item.label} to={item.to} preload="intent" className={cls} data-tour={item.label === "Compras" ? "nav-compras" : item.label === "Perfil" ? "nav-perfil" : "nav-diario"}>{inner}</Link>;
-            })}
-          </div>
-        </nav>}
-      </div>
+      <TrainingEmbedChromeProvider>
+        <StudentShell
+          patientName={myPatient?.full_name ?? ""}
+          accessBlocked={Boolean(myPatient?.access_blocked)}
+          pathname={pathname}
+          onSignOut={signOut}
+        />
+      </TrainingEmbedChromeProvider>
     );
   }
 
@@ -115,6 +91,65 @@ function Layout() {
         </div>
       </main>
     </SidebarProvider>
+  );
+}
+
+function StudentShell({
+  patientName,
+  accessBlocked,
+  pathname,
+  onSignOut,
+}: {
+  patientName: string;
+  accessBlocked: boolean;
+  pathname: string;
+  onSignOut: () => void;
+}) {
+  const { workoutActive } = useTrainingEmbedChrome();
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      <header className="flex h-16 items-center justify-between border-b border-header-line px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span role="img" aria-label="Caio Correa Goulart" className="icon-mask block h-9 w-9 shrink-0 text-brand-ink" style={{ maskImage: `url(${logoMark.url})`, WebkitMaskImage: `url(${logoMark.url})` }} />
+          <p className="truncate font-display text-xl font-medium text-ink">{patientName}</p>
+        </div>
+        <PatientHeaderActions onSignOut={onSignOut} />
+      </header>
+      <main
+        className={cn(
+          "min-w-0 flex-1 p-4 sm:p-6 md:p-8",
+          workoutActive ? "pb-4 sm:pb-4 md:pb-4" : "pb-24 sm:pb-24 md:pb-24",
+        )}
+      >
+        {accessBlocked ? (
+          <div className="mx-auto mt-16 max-w-md space-y-4 rounded-2xl border bg-card p-8 text-center">
+            <img src={logoSymbol.url} alt="" className="mx-auto h-14 w-14 object-contain" />
+            <h1 className="font-display text-2xl font-bold">Seu plano expirou</h1>
+            <p className="text-muted-foreground">O acesso ao app está pausado no momento. Fale com seu treinador/nutricionista para renovar e voltar a acessar sua dieta e seus treinos.</p>
+            <button type="button" onClick={onSignOut} className="text-sm font-medium text-accent underline">Sair</button>
+          </div>
+        ) : (
+          <Outlet />
+        )}
+      </main>
+      {!accessBlocked && !workoutActive && (
+        <nav className="fixed inset-x-0 bottom-0 z-40 bg-transparent backdrop-blur-sm">
+          <div className="mx-auto flex max-w-lg items-stretch justify-around">
+            {studentNav.map((item) => {
+              const active = (item.to === "/aluno" ? pathname === "/aluno" || pathname === "/aluno/" : pathname === item.to || pathname.startsWith(item.to + "/"));
+              const cls = `flex flex-1 flex-col items-center gap-1 py-2 font-sans text-[11px] bg-transparent text-[#1D473B] dark:text-[#F25830] ${active ? "font-bold" : "font-normal"}`;
+              const inner = (
+                <>
+                  <span aria-hidden className={`icon-mask block bg-current transition-all ${active ? "h-10 w-12" : "h-8 w-10"}`} style={{ maskImage: `url(${item.img})`, WebkitMaskImage: `url(${item.img})`, maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskPosition: "center", WebkitMaskPosition: "center" }} />
+                  <span>{item.label}</span>
+                </>
+              );
+              return <Link key={item.label} to={item.to} preload="intent" className={cls} data-tour={item.label === "Compras" ? "nav-compras" : item.label === "Perfil" ? "nav-perfil" : "nav-diario"}>{inner}</Link>;
+            })}
+          </div>
+        </nav>
+      )}
+    </div>
   );
 }
 

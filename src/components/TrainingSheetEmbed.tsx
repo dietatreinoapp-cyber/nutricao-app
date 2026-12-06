@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { TRAINING_DIARY_URL, resolveNutritionAppOrigin } from "@/lib/partner-apps";
 import { createTrainingLoginToken } from "@/lib/training-sso.functions";
 import { watchTrainingResume } from "@/lib/training-resume";
+import { originFromPartnerUrl, watchTrainingEmbedChrome } from "@/lib/training-embed-chrome";
 import { isNonCurrentDiaryDate } from "@/lib/diary";
 import { cn } from "@/lib/utils";
+import { useTrainingEmbedChrome } from "@/components/TrainingEmbedChrome";
 
 type TrainingSheetEmbedProps = {
   openRequest?: number;
@@ -19,6 +21,9 @@ type TrainingSheetEmbedProps = {
 };
 
 export function TrainingSheetEmbed({ openRequest = 0, selectedDate, placement = "modal", className }: TrainingSheetEmbedProps) {
+  const { setWorkoutActive } = useTrainingEmbedChrome();
+  const setWorkoutActiveRef = useRef(setWorkoutActive);
+  setWorkoutActiveRef.current = setWorkoutActive;
   const issue = useServerFn(createTrainingLoginToken);
   const [src, setSrc] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,6 +60,7 @@ export function TrainingSheetEmbed({ openRequest = 0, selectedDate, placement = 
     issuing.current = false;
     setBusy(false);
     setResumeFailed(false);
+    setWorkoutActive(false);
     setSrc(null);
   };
   const openRef = useRef(open);
@@ -65,7 +71,19 @@ export function TrainingSheetEmbed({ openRequest = 0, selectedDate, placement = 
     handledOpenRequest.current = openRequest;
     void openRef.current();
   }, [openRequest]);
-  useEffect(() => () => { requestId.current += 1; issuing.current = false; }, []);
+  useEffect(() => () => {
+    requestId.current += 1;
+    issuing.current = false;
+    setWorkoutActiveRef.current(false);
+  }, []);
+  const trainingOrigin = originFromPartnerUrl(TRAINING_DIARY_URL);
+  useEffect(() => {
+    if (!src || !trainingOrigin) {
+      setWorkoutActive(false);
+      return;
+    }
+    return watchTrainingEmbedChrome({ window, allowedTrainingOrigin: trainingOrigin, onActiveChange: setWorkoutActive });
+  }, [src, setWorkoutActive, trainingOrigin]);
   useEffect(() => {
     if (!src) return;
     if (placement === "inline") {
