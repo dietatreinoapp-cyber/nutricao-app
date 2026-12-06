@@ -1,12 +1,46 @@
 // Apps parceiros abertos em nova aba / embed pelo ambiente do paciente.
-const DEFAULT_TRAINING_DIARY_URL = "https://treino.dietaetreino.app.br";
+export const DEFAULT_TRAINING_DIARY_URL = "https://treino.dietaetreino.app.br";
+
+const LOCAL_APP_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function isLocalAppHostname(hostname: string): boolean {
+  return LOCAL_APP_HOSTNAMES.has(hostname.trim().toLowerCase());
+}
+
+function trainingTargetLooksLocal(url: string): boolean {
+  try {
+    return isLocalAppHostname(new URL(url).hostname);
+  } catch {
+    return /localhost|127\.0\.0\.1/i.test(url);
+  }
+}
+
+function isNonLocalDeployment(): boolean {
+  if (typeof window !== "undefined" && window.location?.hostname) {
+    return !isLocalAppHostname(window.location.hostname);
+  }
+  if (typeof import.meta !== "undefined" && import.meta.env?.PROD) return true;
+  if (typeof process !== "undefined" && process.env.NODE_ENV === "production") return true;
+  return false;
+}
+
+/** Resolve a URL do app de treino; em deploy não-local, ignora env apontando para localhost. */
+export function pickTrainingDiaryUrl(
+  raw: string | undefined,
+  options: { nonLocalDeployment?: boolean } = {},
+): string {
+  const resolved = String(raw ?? "").trim().replace(/\/+$/, "") || DEFAULT_TRAINING_DIARY_URL;
+  const nonLocal = options.nonLocalDeployment ?? isNonLocalDeployment();
+  if (nonLocal && trainingTargetLooksLocal(resolved)) return DEFAULT_TRAINING_DIARY_URL;
+  return resolved;
+}
 
 function resolveTrainingDiaryUrl(): string {
   const raw =
     (typeof import.meta !== "undefined" && import.meta.env?.["VITE_TRAINING_DIARY_URL"]) ||
     (typeof process !== "undefined" ? process.env["TRAINING_DIARY_URL"] || process.env["VITE_TRAINING_DIARY_URL"] : undefined) ||
-    DEFAULT_TRAINING_DIARY_URL;
-  return String(raw).trim().replace(/\/+$/, "") || DEFAULT_TRAINING_DIARY_URL;
+    undefined;
+  return pickTrainingDiaryUrl(raw);
 }
 
 export const TRAINING_DIARY_URL = resolveTrainingDiaryUrl();
