@@ -17,6 +17,7 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTr
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fmt, macrosFor, sumMacros, type Macros } from "@/lib/nutrition";
 import { ACTIVITIES_MET, adjustedLogItems, billableMinutes, rescaleLoggedItem, remainingKcal, toISODate, workoutKcal } from "@/lib/diary";
+import { useTrainingEmbedChrome } from "@/components/TrainingEmbedChrome";
 import {
   buildDiaryPatientMetas,
   weeklyMetasGoals,
@@ -1684,12 +1685,13 @@ export function WorkoutSection({
   pagination?: ReactNode;
   serviceType?: string | null;
 }) {
+  const { workoutActive } = useTrainingEmbedChrome();
   const refresh = useRefresh(patientId, date);
   const yesterday = prevISODate(date);
   const onDateChange = (_next: Date) => {
     refresh();
   };
-  const weekSummary = <WeeklyTreinosCard patientId={patientId} date={date} serviceType={serviceType} />;
+  const weekSummary = workoutActive ? null : <WeeklyTreinosCard patientId={patientId} date={date} serviceType={serviceType} />;
 
   if (manual) {
     return (
