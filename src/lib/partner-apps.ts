@@ -7,6 +7,14 @@ function isLocalAppHostname(hostname: string): boolean {
   return LOCAL_APP_HOSTNAMES.has(hostname.trim().toLowerCase());
 }
 
+/** Garante URL absoluta para embed/API; env sem scheme vira https://. */
+function normalizePartnerHttpUrl(raw: string): string {
+  const trimmed = String(raw).trim().replace(/\/+$/, "");
+  if (!trimmed) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 function trainingTargetLooksLocal(url: string): boolean {
   try {
     return isLocalAppHostname(new URL(url).hostname);
@@ -29,7 +37,8 @@ export function pickTrainingDiaryUrl(
   raw: string | undefined,
   options: { nonLocalDeployment?: boolean } = {},
 ): string {
-  const resolved = String(raw ?? "").trim().replace(/\/+$/, "") || DEFAULT_TRAINING_DIARY_URL;
+  const trimmed = String(raw ?? "").trim().replace(/\/+$/, "");
+  const resolved = trimmed ? normalizePartnerHttpUrl(trimmed) : DEFAULT_TRAINING_DIARY_URL;
   const nonLocal = options.nonLocalDeployment ?? isNonLocalDeployment();
   if (nonLocal && trainingTargetLooksLocal(resolved)) return DEFAULT_TRAINING_DIARY_URL;
   return resolved;
@@ -55,5 +64,5 @@ export function resolveNutritionAppOrigin(): string {
     (typeof import.meta !== "undefined" && import.meta.env?.["VITE_NUTRITION_APP_URL"]) ||
     (typeof process !== "undefined" ? process.env["NUTRITION_APP_URL"] || process.env["VITE_NUTRITION_APP_URL"] : undefined);
   const trimmed = raw ? String(raw).trim().replace(/\/+$/, "") : "";
-  return trimmed || DEFAULT_NUTRITION_APP_URL;
+  return trimmed ? normalizePartnerHttpUrl(trimmed) : DEFAULT_NUTRITION_APP_URL;
 }

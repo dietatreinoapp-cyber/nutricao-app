@@ -12,6 +12,10 @@ describe("pickTrainingDiaryUrl", () => {
     );
   });
 
+  it("prefixes https when the env URL omits a scheme", () => {
+    expect(pickTrainingDiaryUrl("treino.example.com/", { nonLocalDeployment: true })).toBe("https://treino.example.com");
+  });
+
   it("replaces a localhost env with the production default on non-local deploys", () => {
     expect(pickTrainingDiaryUrl("http://localhost:8080", { nonLocalDeployment: true })).toBe(DEFAULT_TRAINING_DIARY_URL);
   });

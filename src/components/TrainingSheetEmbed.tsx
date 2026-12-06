@@ -96,10 +96,14 @@ export function TrainingSheetEmbed({ openRequest = 0, selectedDate, placement = 
       const hashAt = current.indexOf("#");
       const base = hashAt >= 0 ? current.slice(0, hashAt) : current;
       const hash = hashAt >= 0 ? current.slice(hashAt) : "";
-      const url = new URL(base);
-      if (url.searchParams.get("date") === selectedDate) return current;
-      url.searchParams.set("date", selectedDate);
-      return `${url.toString()}${hash}`;
+      try {
+        const url = new URL(base);
+        if (url.searchParams.get("date") === selectedDate) return current;
+        url.searchParams.set("date", selectedDate);
+        return `${url.toString()}${hash}`;
+      } catch {
+        return current;
+      }
     });
   }, [selectedDate, src]);
   const dateNotice = selectedDate && isNonCurrentDiaryDate(selectedDate) ? (
