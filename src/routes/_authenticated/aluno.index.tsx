@@ -23,7 +23,7 @@ import { fmt, macrosFor, sumMacros, type Macros } from "@/lib/nutrition";
 import { SubstituteDialog } from "@/components/SubstituteDialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { supabase } from "@/integrations/supabase/client";
-import { WeightChart, WeightEntry, WeightGoal } from "@/components/WeightTracking";
+import { WeightChart, WeightGoal } from "@/components/WeightTracking";
 import { WaterGoal } from "@/components/WaterGoal";
 import { DiaryHistoryCalendar } from "@/components/DiaryHistoryCalendar";
 import { DiaryStudentPanels, DiaryWeightCard, ExtraMealLogs, FullDietToggle, HydrationCard, MealCheckIn, SummaryPanel, WaterQuickAmountEditor, WorkoutSection, useDayLogs } from "@/components/DiaryWidgets";
@@ -196,7 +196,7 @@ function Today() {
               />
             ),
           },
-          { key: "peso", icon: pesoIcon.url, label: "Peso", content: (pagination: ReactNode) => <div className="space-y-4"><WeightEntry patient={patient} date={iso} /><WeightGoal patient={patient} canEdit={false} />{pagination}<WeightChart patient={patient} /></div> },
+          { key: "peso", icon: pesoIcon.url, label: "Peso", content: (pagination: ReactNode) => <div className="space-y-4"><WeightGoal patient={patient} canEdit={false} />{pagination}<WeightChart patient={patient} /></div> },
           { key: "historico", icon: notasIcon.url, label: "Histórico", content: (pagination: ReactNode) => <DiaryHistoryCalendar patientId={patient.id} selected={historyDate} onSelect={setHistoryDate} afterCalendar={pagination} /> },
         ] : []),
       ]} />
