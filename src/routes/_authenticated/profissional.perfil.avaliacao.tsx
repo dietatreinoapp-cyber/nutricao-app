@@ -1,8 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { ProfileTabs } from "@/components/ProfileTabs";
 import { Label } from "@/components/ui/label";
+import { patientsQuery } from "./profissional.index";
 
 export const Route = createFileRoute("/_authenticated/profissional/perfil/avaliacao")({
   head: () => ({ meta: [{ title: "Avaliação física — Caio Correa" }, { name: "description", content: "Medidas, dobras cutâneas e fotos dos pacientes." }, { property: "og:title", content: "Avaliação física — Caio Correa" }, { property: "og:description", content: "Medidas, dobras cutâneas e fotos dos pacientes." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -15,14 +15,7 @@ function ProAssessment() {
   const navigate = useNavigate({ from: Route.fullPath });
   const id = patientId ?? "";
   const setId = (v: string) => void navigate({ search: v ? { patientId: v } : {}, replace: true });
-  const { data: patients = [], isLoading } = useQuery({
-    queryKey: ["patients-all"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("patients").select("*").order("full_name");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const { data: patients = [], isLoading } = useQuery(patientsQuery);
   const patient = patients.find((p) => p.id === id);
   return (
     <div className="space-y-6">

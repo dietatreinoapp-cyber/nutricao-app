@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LEAD_SOURCES, LEAD_STATUS, leadDueToday, whatsappLink } from "@/lib/billing";
 import { todayISO } from "@/lib/patient-dashboard";
+import { professionalId } from "@/routes/_authenticated/profissional.index";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -24,7 +25,8 @@ const EMPTY: F = { full_name: "", whatsapp: "", source: "instagram", referred_by
 const leadsQuery = {
   queryKey: ["leads"],
   queryFn: async (): Promise<Lead[]> => {
-    const { data, error } = await db.from("leads").select("*").order("next_contact_date", { ascending: true, nullsFirst: false });
+    const userId = await professionalId();
+    const { data, error } = await db.from("leads").select("*").eq("created_by", userId).order("next_contact_date", { ascending: true, nullsFirst: false });
     if (error) throw error;
     return data ?? [];
   },
@@ -123,12 +125,16 @@ function LeadDialog({ lead, onClose, onSaved }: { lead: Lead | "new" | null; onC
     e.preventDefault();
     const name = f.full_name.trim().slice(0, 120);
     if (!name) { toast.error("Informe o nome."); return; }
+    const userId = await professionalId();
     const values = {
       full_name: name, whatsapp: f.whatsapp.replace(/[^\d+()\s-]/g, "").slice(0, 25) || null, source: f.source,
       referred_by: f.referred_by.trim().slice(0, 120) || null, interest: f.interest.trim().slice(0, 300) || null, status: f.status,
       next_contact_date: f.next_contact_date || null, notes: f.notes.trim().slice(0, 1000) || null,
+      created_by: userId,
     };
-    const { error } = lead && lead !== "new" ? await db.from("leads").update(values).eq("id", lead.id) : await db.from("leads").insert(values);
+    const { error } = lead && lead !== "new"
+      ? await db.from("leads").update(values).eq("id", lead.id).eq("created_by", userId)
+      : await db.from("leads").insert(values);
     if (error) { toast.error(error.message); return; }
     toast.success("Salvo"); onSaved(); onClose();
   }

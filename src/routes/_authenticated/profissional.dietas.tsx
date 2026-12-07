@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { patientsQuery } from "./profissional.index";
+import { patientsQuery, professionalId } from "./profissional.index";
 import { WEEKDAYS, emptyMacros, fmt, macrosFor, sumMacros, type Macros } from "@/lib/nutrition";
 import { DatePickerField } from "@/components/DatePickerField";
 import { dietStatus } from "@/lib/diet-validity";
@@ -27,7 +27,8 @@ export function Diets({ initialPatientId = "" }: { initialPatientId?: string } =
   const { data: diets = [] } = useQuery({
     queryKey: ["diets"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("diets").select("*, patients(full_name)").order("created_at", { ascending: false });
+      const userId = await professionalId();
+      const { data, error } = await supabase.from("diets").select("*, patients(full_name)").eq("professional_id", userId).order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },

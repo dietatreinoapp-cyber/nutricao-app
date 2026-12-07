@@ -43,10 +43,17 @@ export const Route = createFileRoute("/_authenticated/profissional/")({
   component: Dashboard,
 });
 
+export async function professionalId() {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) throw new Error("Sua sessão expirou. Entre novamente.");
+  return data.user.id;
+}
+
 export const patientsQuery = {
   queryKey: ["patients"],
   queryFn: async () => {
-    const { data, error } = await supabase.from("patients").select("*").order("full_name");
+    const userId = await professionalId();
+    const { data, error } = await supabase.from("patients").select("*").eq("professional_id", userId).order("full_name");
     if (error) throw error;
     return data;
   },
@@ -55,7 +62,8 @@ export const patientsQuery = {
 export const dietsStatusQuery = {
   queryKey: ["diets-status"],
   queryFn: async () => {
-    const { data, error } = await supabase.from("diets").select("patient_id, is_active, start_date, end_date, created_at");
+    const userId = await professionalId();
+    const { data, error } = await supabase.from("diets").select("patient_id, is_active, start_date, end_date, created_at").eq("professional_id", userId);
     if (error) throw error;
     return data;
   },
@@ -563,12 +571,6 @@ function PatientDialog({ patient, trigger }: { patient?: Patient; trigger: React
       </DialogContent>
     </Dialog>
   );
-}
-
-async function professionalId() {
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) throw new Error("Sua sessão expirou. Entre novamente.");
-  return data.user.id;
 }
 
 function DeletePatient({ patient }: { patient: Patient }) {
