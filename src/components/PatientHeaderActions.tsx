@@ -12,12 +12,15 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { PushToggle } from "@/components/PushToggle";
+import { usePatientTour } from "@/components/PatientOnboarding";
 
 const iconBtn = "rounded-full p-2 text-brand-ink transition hover:bg-chip-active";
 
 /** Bell + gear in the patient header; theme toggle and logout live inside Settings. */
 export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { tourActive } = usePatientTour();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const fetchNotices = useServerFn(getPatientNotices);
@@ -68,11 +71,20 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
           </li>)}</ul>}
         </PopoverContent>
       </Popover>
-      <Sheet>
+      <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
         <SheetTrigger asChild>
           <button type="button" aria-label="Configurações" className={iconBtn}><Settings className="h-6 w-6" strokeWidth={1.6} /></button>
         </SheetTrigger>
-        <SheetContent side="right" className="w-80 overflow-y-auto">
+        <SheetContent
+          side="right"
+          className="w-80 overflow-y-auto"
+          onInteractOutside={(e) => {
+            if (tourActive) e.preventDefault();
+          }}
+          onPointerDownOutside={(e) => {
+            if (tourActive) e.preventDefault();
+          }}
+        >
           <SheetHeader><SheetTitle className="font-display">Configurações</SheetTitle></SheetHeader>
           <div className="mt-6 space-y-6 text-sm">
             <Section icon={UserRound} title="Conta">
@@ -86,7 +98,7 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
               <p className="text-muted-foreground">Integrações com relógios e apps de treino: em breve.</p>
             </Section>
             <Section icon={HelpCircle} title="Ajuda">
-              <HelpSection />
+              <HelpSection onBeforeStartTour={() => setSettingsOpen(false)} />
             </Section>
             <button type="button" onClick={onSignOut} className="flex w-full items-center gap-2 rounded-lg border border-header-line px-3 py-2 font-medium text-destructive">
               <LogOut className="h-4 w-4" /> Sair da conta

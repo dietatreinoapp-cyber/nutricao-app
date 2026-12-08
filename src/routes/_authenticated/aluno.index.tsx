@@ -32,7 +32,7 @@ import { PatientReminders } from "@/components/PatientReminders";
 import { WeeklyCheckin } from "@/components/WeeklyCheckin";
 import { groupClasses, orderByGroup } from "@/lib/food-groups";
 import { cn } from "@/lib/utils";
-import { PatientOnboardingAuto } from "@/components/PatientOnboarding";
+import { usePatientTour, usePatientTourPrepareStep } from "@/components/PatientOnboarding";
 import type { SpotlightStep } from "@/components/SpotlightTour";
 
 export const Route = createFileRoute("/_authenticated/aluno/")({
@@ -90,11 +90,12 @@ function Today() {
   const [trainingOpenRequest, setTrainingOpenRequest] = useState(0);
   const [historyDate, setHistoryDate] = useState(() => new Date());
   const [mealAccordion, setMealAccordion] = useState<string | undefined>(undefined);
-  const [tourOpen, setTourOpen] = useState(false);
+  const { tourActive } = usePatientTour();
   const prepareTourStep = useCallback((step: SpotlightStep) => {
     if (step.tab) setTab(step.tab);
     setMealAccordion(step.openMeal ? "0" : undefined);
   }, []);
+  usePatientTourPrepareStep(prepareTourStep);
   const diet = diets[sel] ?? diets[0] ?? null;
   const { data: patient } = useQuery({
     queryKey: ["my-patient"],
@@ -131,7 +132,6 @@ function Today() {
 
   return (
     <div className="space-y-6">
-      <PatientOnboardingAuto onPrepareStep={prepareTourStep} onActiveChange={setTourOpen} />
       <div className="mb-8" data-tour="diary-date">
         <Popover open={calOpen} onOpenChange={setCalOpen}>
           <PopoverTrigger asChild>
@@ -166,7 +166,7 @@ function Today() {
         </div>
       </div>
       <PatientReminders patientId={patient?.id} date={iso} />
-      {!tourOpen && (
+      {!tourActive && (
         <WeeklyCheckin patientId={patient?.id} today={iso} isToday={offset === 0} requestedWeek={checkin} dailyKcal={dailyBaseGoal(diet)} meals={meals} weightKg={weightKg ?? null} />
       )}
       {isLoading && <p className="text-muted-foreground">Carregando...</p>}
