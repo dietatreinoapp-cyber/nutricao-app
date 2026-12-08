@@ -831,7 +831,7 @@ export function MealCheckIn({ patientId, date, meal, log, onRegister, allowSubst
                 {swaps[k] && <span className="block font-sans text-[11px] text-muted-foreground/70">Original: {i.foods!.name} <button type="button" className="underline" onClick={() => { setSwaps((m) => { const n = { ...m }; delete n[k]; return n; }); setChoice(k, { grams: String(Number(i.grams)) }); }}>desfazer</button></span>}
               </span>
               <div className={"flex items-center gap-1.5" + (c.eaten ? "" : " opacity-50")}>
-                <Input className="h-9 w-16 shrink-0 rounded-lg border-[#4e5e59] bg-[#fdfbf8] text-center font-sans text-foreground dark:border-[#51322c] dark:bg-[#2b2b2b]" inputMode="decimal" disabled={!c.eaten} value={c.grams} onChange={(e) => setChoice(k, { grams: e.target.value })} aria-label={`Gramas de ${i.foods!.name}`} />
+                <Input className="h-9 w-16 shrink-0 rounded-lg border-[#4e5e59] bg-[#fdfbf8] text-center font-sans text-foreground dark:border-[#51322c] dark:bg-[#2b2b2b]" inputMode="decimal" disabled={!c.eaten} value={c.grams} onChange={(e) => setChoice(k, { grams: e.target.value })} onFocus={(e) => e.target.select()} aria-label={`Gramas de ${i.foods!.name}`} />
                 <span className={"font-sans text-xs " + (c.eaten ? "text-[#1D473B] dark:text-[#F25830]" : "")}>g</span>
               </div>
               <span className={"font-display [&_button]:font-display [&_button]:text-sm " + (c.eaten ? "[&_button]:text-[#1D473B] dark:[&_button]:text-[#F25830]" : "pointer-events-none opacity-50")}>

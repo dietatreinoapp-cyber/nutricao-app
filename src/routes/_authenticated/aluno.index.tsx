@@ -235,7 +235,7 @@ function Today() {
           { key: "historico", icon: notasIcon.url, label: "Histórico", content: (pagination: ReactNode) => <DiaryHistoryCalendar patientId={patient.id} selected={historyDate} onSelect={setHistoryDate} afterCalendar={pagination} /> },
         ] : []),
       ]} />
-      {patient && (
+      {patient && tab !== "macros" && (
         <div className="space-y-3">
           <DiaryWeightCard patientId={patient.id} />
           <DiaryStudentPanels
@@ -260,7 +260,8 @@ function Today() {
       )}
       {tab === "agua" && patient && <WaterHistoryChart patientId={patient.id} goal={waterGoalMl((patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml, day?.journal?.water_goal_ml)} />}
       {tab === "agua" && patient && <div className="-mt-2 flex justify-end"><WaterQuickAmountEditor /></div>}
-      {tab === "macros" && <>
+      {tab === "macros" && <div className="space-y-4">
+      <h2 className="font-display text-2xl font-medium leading-none text-ink">Dieta</h2>
       {patient && diet && <FullDietToggle patientId={patient.id} date={iso} meals={meals} logs={logs} />}
       {isLoading ? null : !diet ? (
         <div className="rounded-xl border bg-card p-10 text-center text-muted-foreground">
@@ -360,7 +361,7 @@ function Today() {
         </>
       )}
       {patient && <ExtraMealLogs patientId={patient.id} date={iso} logs={logs} />}
-      </>}
+      </div>}
     </div>
   );
 }
