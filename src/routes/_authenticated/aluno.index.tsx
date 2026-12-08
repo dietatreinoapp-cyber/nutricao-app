@@ -3,7 +3,7 @@ import { OptionsCarousel } from "@/components/OptionsCarousel";
 import { createFileRoute } from "@tanstack/react-router";
 import { RichTextView } from "@/components/RichText";
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { CalendarDays, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { ptBR } from "date-fns/locale";
@@ -33,6 +33,7 @@ import { WeeklyCheckin } from "@/components/WeeklyCheckin";
 import { groupClasses, orderByGroup } from "@/lib/food-groups";
 import { cn } from "@/lib/utils";
 import { PatientOnboardingAuto } from "@/components/PatientOnboarding";
+import type { SpotlightStep } from "@/components/SpotlightTour";
 
 export const Route = createFileRoute("/_authenticated/aluno/")({
   validateSearch: (search: Record<string, unknown>): { checkin?: string } => {
@@ -88,6 +89,11 @@ function Today() {
   const [tab, setTab] = useState("macros");
   const [trainingOpenRequest, setTrainingOpenRequest] = useState(0);
   const [historyDate, setHistoryDate] = useState(() => new Date());
+  const [mealAccordion, setMealAccordion] = useState<string | undefined>(undefined);
+  const prepareTourStep = useCallback((step: SpotlightStep) => {
+    if (step.tab) setTab(step.tab);
+    setMealAccordion(step.openMeal ? "0" : undefined);
+  }, []);
   const diet = diets[sel] ?? diets[0] ?? null;
   const { data: patient } = useQuery({
     queryKey: ["my-patient"],
@@ -124,18 +130,8 @@ function Today() {
 
   return (
     <div className="space-y-6">
-      <PatientOnboardingAuto onPrepareStep={(step) => { if (step.tab) setTab(step.tab); }} />
-      <div className="mb-8 flex items-end gap-2 sm:gap-3" data-tour="diary-date">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="mb-1 h-11 w-11 shrink-0 rounded-full text-brand-ink"
-          aria-label="Dia anterior"
-          onClick={() => setOffset((value) => value - 1)}
-        >
-          <ChevronLeft className="h-6 w-6" />
-        </Button>
+      <PatientOnboardingAuto onPrepareStep={prepareTourStep} />
+      <div className="mb-8 flex items-end justify-between gap-3" data-tour="diary-date">
         <Popover open={calOpen} onOpenChange={setCalOpen}>
           <PopoverTrigger asChild>
             <button type="button" className="min-w-0 flex-1 text-left" aria-label="Escolher data no calendário">
@@ -147,16 +143,24 @@ function Today() {
             <Calendar mode="single" selected={date} onSelect={pickDate} locale={ptBR} />
           </PopoverContent>
         </Popover>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="mb-1 h-11 w-11 shrink-0 rounded-full text-brand-ink"
-          aria-label="Próximo dia"
-          onClick={() => setOffset((value) => value + 1)}
-        >
-          <ChevronRight className="h-6 w-6" />
-        </Button>
+        <div className="mb-1 flex shrink-0 items-center gap-0.5 font-display text-3xl font-medium leading-none text-brand-ink">
+          <button
+            type="button"
+            className="rounded-lg px-2 py-1 transition hover:bg-chip-active"
+            aria-label="Dia anterior"
+            onClick={() => setOffset((value) => value - 1)}
+          >
+            <ChevronLeft className="h-7 w-7" strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            className="rounded-lg px-2 py-1 transition hover:bg-chip-active"
+            aria-label="Próximo dia"
+            onClick={() => setOffset((value) => value + 1)}
+          >
+            <ChevronRight className="h-7 w-7" strokeWidth={2} />
+          </button>
+        </div>
       </div>
       <PatientReminders patientId={patient?.id} date={iso} />
       <WeeklyCheckin patientId={patient?.id} today={iso} isToday={offset === 0} requestedWeek={checkin} dailyKcal={dailyBaseGoal(diet)} meals={meals} weightKg={weightKg ?? null} />
@@ -274,6 +278,8 @@ function Today() {
             <Accordion
               type="single"
               collapsible
+              value={mealAccordion}
+              onValueChange={setMealAccordion}
               className="rounded-2xl border border-[#4e5e59] bg-[#fdfbf8] px-5 dark:border-[#51322c] dark:bg-[#2b2b2b]"
             >
               {meals.map((m, idx) => (

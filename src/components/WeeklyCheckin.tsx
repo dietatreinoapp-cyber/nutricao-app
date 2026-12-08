@@ -14,7 +14,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ACTIVITIES_MET, billableMinutes, workoutKcal } from "@/lib/diary";
-import { ADHERENCE_OPTIONS, estimatedDailyKcal, isMonday, lastSevenDays, type Adherence } from "@/lib/monitoring";
+import { ADHERENCE_OPTIONS, estimatedDailyKcal, isMonday, lastSevenDays, weekStart, type Adherence } from "@/lib/monitoring";
+import { toISODate } from "@/lib/diary";
 import { MealCheckIn, saveLog, toItems, useDayLogs, type DayMeal } from "@/components/DiaryWidgets";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -49,8 +50,10 @@ export function WeeklyCheckin({ patientId, today, isToday, requestedWeek, dailyK
   const navigate = useNavigate();
   const deferCheckin = useServerFn(deferPatientCheckin);
   const defer = useMutation({ mutationFn: deferCheckin, onSuccess: () => qc.invalidateQueries({ queryKey: ["patient-notifications"] }) });
-  const requested = !!requestedWeek && requestedWeek <= today && isMonday(requestedWeek);
-  const checkinDate = requested && requestedWeek ? requestedWeek : today;
+  const calendarToday = toISODate(new Date());
+  const requested = !!requestedWeek && requestedWeek <= calendarToday && isMonday(requestedWeek);
+  const checkinDate = requested && requestedWeek ? requestedWeek : weekStart(today);
+  const deferWeek = weekStart(checkinDate);
   const snoozeKey = checkinSnoozeKey(patientId ?? "", checkinDate);
   const [later, setLater] = useState(true);
   useEffect(() => {
@@ -60,12 +63,26 @@ export function WeeklyCheckin({ patientId, today, isToday, requestedWeek, dailyK
   }, [snoozeKey, requested, requestedWeek]);
   const remindLater = async () => {
     if (!patientId) return;
-    try {
-      await defer.mutateAsync({ data: { patientId, week: checkinDate } });
+    const hide = () => {
       localStorage.setItem(snoozeKey, String(Date.now() + SNOOZE_MS));
       setLater(true);
-      if (requested) await navigate({ to: "/aluno", search: {} });
-    } catch { toast.error("Não foi possível adiar. Tente novamente."); }
+      if (requested) void navigate({ to: "/aluno", search: {} });
+    };
+    const tryDefer = (week: string) => defer.mutateAsync({ data: { patientId, week } });
+    try {
+      await tryDefer(deferWeek);
+      hide();
+    } catch {
+      const fallback = weekStart(calendarToday);
+      if (fallback !== deferWeek) {
+        try {
+          await tryDefer(fallback);
+          hide();
+          return;
+        } catch { /* fall through */ }
+      }
+      toast.error("Não foi possível adiar. Tente novamente.");
+    }
   };
   const [history, setHistory] = useState<{ step: Step; dayIdx: number }[]>([]);
   const [personal, setPersonal] = useState(false);
@@ -75,7 +92,7 @@ export function WeeklyCheckin({ patientId, today, isToday, requestedWeek, dailyK
   const [bowelCons, setBowelCons] = useState<string | null>(null);
   const [sleepHours, setSleepHours] = useState<string | null>(null);
   const [sleepQuality, setSleepQuality] = useState<string | null>(null);
-  const active = !!patientId && (requested || (isToday && isMonday(today)));
+  const active = !!patientId && (requested || (isToday && isMonday(calendarToday)));
   const { data: done } = useQuery({
     enabled: active,
     queryKey: ["weekly-checkin", patientId, checkinDate],

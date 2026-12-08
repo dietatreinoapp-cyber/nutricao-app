@@ -6,8 +6,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { getPatientNotices, readPatientNotice } from "@/lib/patient-notifications.functions";
-import { hasUnreadNotices, type PatientNotice } from "@/lib/patient-notifications";
+import { clearReadPatientNotices, getPatientNotices, readPatientNotice } from "@/lib/patient-notifications.functions";
+import { hasUnreadNotices, readNoticesToClear, type PatientNotice } from "@/lib/patient-notifications";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -22,8 +22,18 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
   const qc = useQueryClient();
   const fetchNotices = useServerFn(getPatientNotices);
   const markRead = useServerFn(readPatientNotice);
+  const clearRead = useServerFn(clearReadPatientNotices);
   const { data: notices = [], isPending, isError, refetch } = useQuery({ queryKey: ["patient-notifications"], queryFn: () => fetchNotices(), refetchInterval: 30_000 });
   const read = useMutation({ mutationFn: markRead, onSuccess: () => qc.invalidateQueries({ queryKey: ["patient-notifications"] }), onError: () => toast.error("Não foi possível marcar o aviso como visualizado.") });
+  const clearViewed = useMutation({
+    mutationFn: clearRead,
+    onSuccess: (result) => {
+      qc.invalidateQueries({ queryKey: ["patient-notifications"] });
+      if (result.cleared > 0) toast.success(result.cleared === 1 ? "1 notificação removida." : `${result.cleared} notificações removidas.`);
+    },
+    onError: () => toast.error("Não foi possível limpar as notificações."),
+  });
+  const canClearViewed = readNoticesToClear(notices).length > 0;
   const activate = async (notice: PatientNotice) => {
     if (!notice.read_at) {
       try { await read.mutateAsync({ data: { id: notice.id } }); } catch { return; }
@@ -45,6 +55,11 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
         </PopoverTrigger>
         <PopoverContent align="end" className="max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto text-sm">
           <p className="font-display font-medium">Notificações</p>
+          {canClearViewed && (
+            <Button variant="ghost" size="sm" className="mt-2 h-auto px-0 text-xs text-muted-foreground underline" disabled={clearViewed.isPending} onClick={() => clearViewed.mutate({})}>
+              Limpar visualizadas
+            </Button>
+          )}
           {isPending ? <p className="mt-3 text-muted-foreground">Carregando avisos...</p> : isError ? <div className="mt-3"><p role="alert">Não foi possível carregar os avisos.</p><Button variant="outline" size="sm" onClick={() => refetch()}>Tentar novamente</Button></div> : !notices.length ? <p className="mt-3 text-muted-foreground">Nenhuma notificação pendente.</p> : <ul className="mt-3 divide-y">{notices.map((n) => <li key={n.id} className="space-y-2 py-3">
             <p className="flex items-center gap-2 font-medium">{!n.read_at && <span className="h-2 w-2 shrink-0 rounded-full bg-accent" />}{n.title}</p>
             <p className="whitespace-pre-line break-words text-muted-foreground">{n.message}</p>
