@@ -15,7 +15,6 @@ import aguaIcon from "@/assets/diary-icons/agua.png.asset.json";
 import treinoIcon from "@/assets/diary-icons/treino.png.asset.json";
 import pesoIcon from "@/assets/diary-icons/peso.png.asset.json";
 import notasIcon from "@/assets/diary-icons/notas-v2.png.asset.json";
-import metasIcon from "@/assets/diary-icons/notes-green.png.asset.json";
 import { DiaryCarousel } from "@/components/DiaryCarousel";
 import { allowsManualWorkouts } from "@/lib/patient-dashboard";
 import { Button } from "@/components/ui/button";
@@ -163,7 +162,7 @@ function Today() {
       <WeeklyCheckin patientId={patient?.id} today={iso} isToday={offset === 0} requestedWeek={checkin} dailyKcal={dailyBaseGoal(diet)} meals={meals} weightKg={weightKg ?? null} />
       {isLoading && <p className="text-muted-foreground">Carregando...</p>}
       <DiaryCarousel
-        activeKey={tab}
+        activeKey={tab === "metas" ? "peso" : tab}
         onChange={(key) => {
           setTab(key);
           if (key === "treino" && !allowsManualWorkouts((patient as { service_type?: string } | undefined)?.service_type)) {
@@ -198,27 +197,40 @@ function Today() {
             ),
           },
           {
-            key: "metas",
-            icon: metasIcon.url,
-            label: "Metas",
+            key: "peso",
+            icon: pesoIcon.url,
+            label: "Peso",
             content: (pagination: ReactNode) => (
               <div className="space-y-4">
                 <WeeklyMetasCard
                   patientId={patient.id}
                   date={iso}
                   serviceType={(patient as { service_type?: string | null }).service_type}
+                  diet={diet}
+                  consumedToday={consumed}
+                  mealsCount={meals.length}
+                  todayWaterMl={day?.journal?.water_ml ?? 0}
+                  waterGoalMl={waterGoalMl(
+                    (patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml,
+                    day?.journal?.water_goal_ml,
+                  )}
+                  weightKg={weightKg ?? null}
+                  weightGoals={{
+                    weight_goal_target_kg: (patient as { weight_goal_target_kg?: number | null }).weight_goal_target_kg ?? null,
+                    weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
+                  }}
                 />
+                <WeightGoal patient={patient} canEdit={false} />
                 {pagination}
+                <WeightChart patient={patient} />
               </div>
             ),
           },
-          { key: "peso", icon: pesoIcon.url, label: "Peso", content: (pagination: ReactNode) => <div className="space-y-4"><WeightGoal patient={patient} canEdit={false} />{pagination}<WeightChart patient={patient} /></div> },
           { key: "historico", icon: notasIcon.url, label: "Histórico", content: (pagination: ReactNode) => <DiaryHistoryCalendar patientId={patient.id} selected={historyDate} onSelect={setHistoryDate} afterCalendar={pagination} /> },
         ] : []),
       ]} />
-      {patient && tab === "metas" && <DiaryWeightCard patientId={patient.id} />}
-      {patient && tab === "peso" && (
-        <div className="space-y-4">
+      {patient && (
+        <div className="space-y-3">
           <DiaryWeightCard patientId={patient.id} />
           <DiaryStudentPanels
             patientId={patient.id}
