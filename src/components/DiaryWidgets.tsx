@@ -492,12 +492,12 @@ function DiaryMetasPanel({
 
 function DiaryCollapsiblePanel({ title, panelId, children }: { title: string; panelId: string; children: ReactNode }) {
   return (
-    <Accordion type="single" collapsible className={cn(diaryWeightCard, "py-0")}>
+    <Accordion type="single" collapsible className={cn(diaryWeightCard, "!py-0")}>
       <AccordionItem value={panelId} className="border-0">
-        <AccordionTrigger className={cn("py-3 hover:no-underline", diaryPanelChevron)}>
+        <AccordionTrigger className={cn("py-2.5 font-normal hover:no-underline", diaryPanelChevron)}>
           <span className={diaryPanelTitle}>{title}</span>
         </AccordionTrigger>
-        <AccordionContent className="space-y-3 pb-4 pt-0">
+        <AccordionContent className="space-y-3 pb-3 pt-0">
           <div className={diaryPanelDivider} />
           {children}
         </AccordionContent>
@@ -690,7 +690,7 @@ export function DiaryStudentPanels({
   };
 }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <DiaryCollapsiblePanel title="Metas" panelId="metas">
         <div data-tour="metas-card">
           <DiaryMetasPanel
