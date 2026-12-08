@@ -162,7 +162,7 @@ function Today() {
       <WeeklyCheckin patientId={patient?.id} today={iso} isToday={offset === 0} requestedWeek={checkin} dailyKcal={dailyBaseGoal(diet)} meals={meals} weightKg={weightKg ?? null} />
       {isLoading && <p className="text-muted-foreground">Carregando...</p>}
       <DiaryCarousel
-        activeKey={tab}
+        activeKey={tab === "metas" ? "peso" : tab}
         onChange={(key) => {
           setTab(key);
           if (key === "treino" && !allowsManualWorkouts((patient as { service_type?: string } | undefined)?.service_type)) {
