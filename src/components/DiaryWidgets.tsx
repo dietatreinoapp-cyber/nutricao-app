@@ -26,7 +26,6 @@ import {
   type DiaryMetaStatus,
   type DiaryPatientMeta,
 } from "@/lib/monitoring";
-import { dietStatus } from "@/lib/diet-validity";
 import { foodFromLogItem, recipeToLogItems, toLogItems, withRecipe, type Food, type LogItem, type MealLog, type PlanItem, type RecipeInfo, type RecipeOption } from "@/lib/diary-log";
 import { PatientMealOptions, type SnackLink } from "@/components/PatientMealOptions";
 import { SubstituteDialog } from "@/components/SubstituteDialog";
@@ -38,7 +37,7 @@ import { latestValidWeight } from "@/components/WeightTracking";
 import { WorkoutProgress } from "@/components/WorkoutProgress";
 import { RichTextView } from "@/components/RichText";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { DiaryDietProgressCharts } from "@/components/ProgressHistory";
 import { cardioPace } from "@/lib/workout-report";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 import { cn } from "@/lib/utils";
@@ -91,8 +90,6 @@ const diaryPanelDivider = "h-px rounded-full bg-[#4e5e59] dark:bg-[#51322c]";
 const diaryPillActive = "bg-[#1D473B] text-[#F5F1E8] dark:bg-[#F25830] dark:text-[#191919]";
 const diaryPillIdle =
   "border border-[#4e5e59] bg-[#fdfbf8] text-[#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:text-[#F5F1E8]";
-const diarySelectField =
-  "mt-1 box-border h-10 w-full appearance-none rounded-lg border border-[#4e5e59] bg-[#fdfbf8] bg-[length:1rem] bg-[right_0.65rem_center] bg-no-repeat px-3 pr-9 font-sans text-sm text-ink dark:border-[#51322c] dark:bg-[#2b2b2b] dark:text-[#F5F1E8]";
 const diaryGuidelineKeys = [
   ["water_intake", "Ingestão de água"],
   ["free_meal", "Refeição livre"],
@@ -100,14 +97,6 @@ const diaryGuidelineKeys = [
   ["general_guidelines", "Orientações gerais"],
 ] as const;
 type DiaryDietGuidelines = Partial<Record<(typeof diaryGuidelineKeys)[number][0], string | null>> | null;
-const PROGRESS_MACROS = [
-  { key: "carbs", label: "Carboidratos" },
-  { key: "protein", label: "Proteínas" },
-  { key: "fat", label: "Gorduras" },
-  { key: "water", label: "Água" },
-] as const;
-type ProgressMacroKey = (typeof PROGRESS_MACROS)[number]["key"];
-
 function brWeightDate(iso: string) {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
@@ -572,113 +561,6 @@ function DiaryDiretrizesBody({ diet }: { diet: DiaryDietGuidelines }) {
   );
 }
 
-function DiaryMacroBalance({ patientId }: { patientId: string }) {
-  const [macro, setMacro] = useState<ProgressMacroKey | "">("");
-  const from = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 29);
-    return toISODate(d);
-  }, []);
-  const { data: rows = [], isLoading } = useQuery({
-    queryKey: ["diary-macro-balance", patientId, from],
-    queryFn: async () => {
-      const [meals, journal, patientRow, dietRows] = await Promise.all([
-        db.from("daily_meal_logs").select("log_date, carbs, protein, fat").eq("patient_id", patientId).gte("log_date", from),
-        db.from("daily_journal").select("log_date, water_ml, water_goal_ml").eq("patient_id", patientId).gte("log_date", from),
-        db.from("patients").select("daily_water_goal_ml").eq("id", patientId).maybeSingle(),
-        db.from("diets").select("target_carbs, target_protein, target_fat, is_active, start_date, end_date").eq("patient_id", patientId),
-      ]);
-      if (meals.error) throw meals.error;
-      if (journal.error) throw journal.error;
-      if (patientRow.error) throw patientRow.error;
-      if (dietRows.error) throw dietRows.error;
-      const active = ((dietRows.data ?? []) as { target_carbs: number | null; target_protein: number | null; target_fat: number | null; is_active: boolean; start_date: string | null; end_date: string | null }[]).find(
-        (x) => dietStatus(x) === "ativo",
-      );
-      const waterDefault = patientRow.data?.daily_water_goal_ml;
-      const mm = (v: number | null | undefined) => (v ? Math.round(Number(v)) : undefined);
-      const map = new Map<string, { date: string; label: string; carbs: number; protein: number; fat: number; water: number; waterGoal: number; carbsMeta?: number; proteinMeta?: number; fatMeta?: number }>();
-      const get = (date: string) => {
-        if (!map.has(date)) {
-          map.set(date, {
-            date,
-            label: `${date.slice(8, 10)}/${date.slice(5, 7)}`,
-            carbs: 0,
-            protein: 0,
-            fat: 0,
-            water: 0,
-            waterGoal: waterGoalMl(waterDefault),
-            carbsMeta: mm(active?.target_carbs),
-            proteinMeta: mm(active?.target_protein),
-            fatMeta: mm(active?.target_fat),
-          });
-        }
-        return map.get(date)!;
-      };
-      for (const row of meals.data ?? []) {
-        const slot = get(row.log_date);
-        slot.carbs += Number(row.carbs ?? 0);
-        slot.protein += Number(row.protein ?? 0);
-        slot.fat += Number(row.fat ?? 0);
-      }
-      for (const row of journal.data ?? []) {
-        const slot = get(row.log_date);
-        slot.water = Number(row.water_ml ?? 0);
-        slot.waterGoal = waterGoalMl(waterDefault, row.water_goal_ml);
-      }
-      return [...map.values()]
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .map((row) => ({
-          ...row,
-          carbs: Math.round(row.carbs),
-          protein: Math.round(row.protein),
-          fat: Math.round(row.fat),
-        }));
-    },
-  });
-  const metaKey = macro === "water" ? "waterGoal" : macro ? (`${macro}Meta` as const) : null;
-  if (isLoading) {
-    return <div className="min-h-[8rem] animate-pulse rounded-lg bg-muted/30" aria-busy="true" />;
-  }
-  return (
-    <div className="space-y-3">
-      <label className="block font-sans text-sm font-normal text-[#1D473B] dark:text-[#F25830]">
-        Balanço nutricional
-        <select
-          aria-label="Balanço nutricional"
-          className={diarySelectField}
-          value={macro}
-          onChange={(e) => setMacro((e.target.value || "") as ProgressMacroKey | "")}
-        >
-          <option value="">Selecione</option>
-          {PROGRESS_MACROS.map((item) => (
-            <option key={item.key} value={item.key}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {macro && rows.some((row) => Number(row[macro]) > 0) ? (
-        <div className="h-52 w-full min-w-0 rounded-xl border border-[#4e5e59] bg-[#fdfbf8] p-2 dark:border-[#51322c] dark:bg-[#2b2b2b]">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={rows}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" fontSize={11} />
-              <YAxis fontSize={11} width={macro === "water" ? 44 : 36} />
-              <Tooltip contentStyle={{ background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)" }} />
-              <Legend />
-              <Bar dataKey={macro} name={macro === "water" ? "Consumido (ml)" : "Consumido (g)"} fill="var(--accent)" />
-              {metaKey ? <Line dataKey={metaKey} name="Meta planejada" stroke="var(--chart-2)" strokeWidth={2} strokeDasharray="5 5" dot={false} /> : null}
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-      ) : macro ? (
-        <p className={cn("font-sans text-sm", diaryWeightMuted)}>Sem registros recentes para este indicador.</p>
-      ) : null}
-    </div>
-  );
-}
-
 function DiaryProgressBody({ patientId }: { patientId: string }) {
   const [mode, setMode] = useState<"dieta" | "treino">("dieta");
   const pill = (active: boolean) =>
@@ -697,7 +579,7 @@ function DiaryProgressBody({ patientId }: { patientId: string }) {
         </button>
       </div>
       {mode === "dieta" ? (
-        <DiaryMacroBalance patientId={patientId} />
+        <DiaryDietProgressCharts patientId={patientId} />
       ) : (
         <div className="min-w-0 [&_h3]:hidden [&_section_.grid_button]:h-10 [&_section_.grid_button]:rounded-full [&_section_.grid_button]:font-sans [&_section_.grid_button]:text-sm [&_section_button.bg-primary]:bg-[#1D473B] [&_section_button.bg-primary]:text-[#F5F1E8] dark:[&_section_button.bg-primary]:bg-[#F25830] dark:[&_section_button.bg-primary]:text-[#191919] [&_section]:space-y-3 [&_section]:rounded-none [&_section]:border-0 [&_section]:p-0 [&_select]:rounded-lg [&_select]:border-[#4e5e59] [&_select]:bg-[#fdfbf8] dark:[&_select]:border-[#51322c] dark:[&_select]:bg-[#2b2b2b]">
           <WorkoutProgress patientId={patientId} />
