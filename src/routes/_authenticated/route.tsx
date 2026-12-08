@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useLocation } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Apple, CalendarDays, ShoppingCart, LogOut, Calculator, Dumbbell, UserRound, Cookie, DatabaseBackup } from "lucide-react";
+import { LayoutDashboard, Users, Apple, CalendarDays, ShoppingCart, LogOut, Calculator, Dumbbell, UserRound, Cookie, DatabaseBackup, Shield } from "lucide-react";
+import { isPlatformOwnerEmail } from "@/lib/platform-owner";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyRole, homeFor } from "@/lib/session";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -183,6 +184,19 @@ function ProSidebar({ email, pathname, signOut }: { email: string; pathname: str
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
+                {isPlatformOwnerEmail(email) ? (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname === "/profissional/admin" || pathname.startsWith("/profissional/admin/")}
+                    >
+                      <Link to="/profissional/admin" onClick={() => setOpenMobile(false)}>
+                        <Shield />
+                        <span>Admin Plataforma</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ) : null}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

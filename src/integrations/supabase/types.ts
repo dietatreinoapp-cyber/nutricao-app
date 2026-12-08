@@ -66,6 +66,33 @@ export type Database = {
           },
         ]
       }
+      approved_professionals: {
+        Row: {
+          active: boolean
+          created_at: string
+          email: string
+          full_name: string | null
+          invited_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          email: string
+          full_name?: string | null
+          invited_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          email?: string
+          full_name?: string | null
+          invited_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       consultancy_finance_settings: {
         Row: {
           created_at: string
@@ -1570,7 +1597,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_platform_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
       owns_diet: { Args: { _diet_id: string }; Returns: boolean }
+      sync_professional_role: {
+        Args: { _active: boolean; _email: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "professional" | "student"

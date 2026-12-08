@@ -16,6 +16,7 @@ import { Route as AuthenticatedAlunoIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAlunoComprasRouteImport } from './routes/_authenticated/aluno.compras'
 import { Route as AuthenticatedAlunoPerfilRouteImport } from './routes/_authenticated/aluno.perfil'
 import { Route as AuthenticatedProfissionalIndexRouteImport } from './routes/_authenticated/profissional.index'
+import { Route as AuthenticatedProfissionalAdminRouteImport } from './routes/_authenticated/profissional.admin'
 import { Route as AuthenticatedProfissionalAlimentosRouteImport } from './routes/_authenticated/profissional.alimentos'
 import { Route as AuthenticatedProfissionalAvaliacaoRouteImport } from './routes/_authenticated/profissional.avaliacao'
 import { Route as AuthenticatedProfissionalBackupRouteImport } from './routes/_authenticated/profissional.backup'
@@ -24,6 +25,7 @@ import { Route as AuthenticatedProfissionalDietasRouteImport } from './routes/_a
 import { Route as AuthenticatedProfissionalLanchesRouteImport } from './routes/_authenticated/profissional.lanches'
 import { Route as AuthenticatedProfissionalPerfilRouteImport } from './routes/_authenticated/profissional.perfil'
 import { Route as AuthenticatedProfissionalTreinosRouteImport } from './routes/_authenticated/profissional.treinos'
+import { Route as ApiAdminProfessionalsRouteImport } from './routes/api/admin/professionals'
 import { Route as ApiPublicWorkoutsRouteImport } from './routes/api/public/workouts'
 import { Route as AuthenticatedProfissionalDietasDietIdRouteImport } from './routes/_authenticated/profissional.dietas_.$dietId'
 import { Route as AuthenticatedProfissionalPerfilIndexRouteImport } from './routes/_authenticated/profissional.perfil.index'
@@ -65,6 +67,12 @@ const AuthenticatedProfissionalIndexRoute =
   AuthenticatedProfissionalIndexRouteImport.update({
     id: '/profissional/',
     path: '/profissional/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedProfissionalAdminRoute =
+  AuthenticatedProfissionalAdminRouteImport.update({
+    id: '/profissional/admin',
+    path: '/profissional/admin',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedProfissionalAlimentosRoute =
@@ -115,6 +123,11 @@ const AuthenticatedProfissionalTreinosRoute =
     path: '/profissional/treinos',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiAdminProfessionalsRoute = ApiAdminProfessionalsRouteImport.update({
+  id: '/api/admin/professionals',
+  path: '/api/admin/professionals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWorkoutsRoute = ApiPublicWorkoutsRouteImport.update({
   id: '/api/public/workouts',
   path: '/api/public/workouts',
@@ -149,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/aluno/compras': typeof AuthenticatedAlunoComprasRoute
   '/aluno/perfil': typeof AuthenticatedAlunoPerfilRoute
+  '/profissional/admin': typeof AuthenticatedProfissionalAdminRoute
   '/profissional/alimentos': typeof AuthenticatedProfissionalAlimentosRoute
   '/profissional/avaliacao': typeof AuthenticatedProfissionalAvaliacaoRoute
   '/profissional/backup': typeof AuthenticatedProfissionalBackupRoute
@@ -157,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/profissional/lanches': typeof AuthenticatedProfissionalLanchesRoute
   '/profissional/perfil': typeof AuthenticatedProfissionalPerfilRouteWithChildren
   '/profissional/treinos': typeof AuthenticatedProfissionalTreinosRoute
+  '/api/admin/professionals': typeof ApiAdminProfessionalsRoute
   '/api/public/workouts': typeof ApiPublicWorkoutsRoute
   '/aluno/': typeof AuthenticatedAlunoIndexRoute
   '/profissional/': typeof AuthenticatedProfissionalIndexRoute
@@ -170,6 +185,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/aluno/compras': typeof AuthenticatedAlunoComprasRoute
   '/aluno/perfil': typeof AuthenticatedAlunoPerfilRoute
+  '/profissional/admin': typeof AuthenticatedProfissionalAdminRoute
   '/profissional/alimentos': typeof AuthenticatedProfissionalAlimentosRoute
   '/profissional/avaliacao': typeof AuthenticatedProfissionalAvaliacaoRoute
   '/profissional/backup': typeof AuthenticatedProfissionalBackupRoute
@@ -177,6 +193,7 @@ export interface FileRoutesByTo {
   '/profissional/dietas': typeof AuthenticatedProfissionalDietasRoute
   '/profissional/lanches': typeof AuthenticatedProfissionalLanchesRoute
   '/profissional/treinos': typeof AuthenticatedProfissionalTreinosRoute
+  '/api/admin/professionals': typeof ApiAdminProfessionalsRoute
   '/api/public/workouts': typeof ApiPublicWorkoutsRoute
   '/aluno': typeof AuthenticatedAlunoIndexRoute
   '/profissional': typeof AuthenticatedProfissionalIndexRoute
@@ -192,6 +209,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/aluno/compras': typeof AuthenticatedAlunoComprasRoute
   '/_authenticated/aluno/perfil': typeof AuthenticatedAlunoPerfilRoute
+  '/_authenticated/profissional/admin': typeof AuthenticatedProfissionalAdminRoute
   '/_authenticated/profissional/alimentos': typeof AuthenticatedProfissionalAlimentosRoute
   '/_authenticated/profissional/avaliacao': typeof AuthenticatedProfissionalAvaliacaoRoute
   '/_authenticated/profissional/backup': typeof AuthenticatedProfissionalBackupRoute
@@ -200,6 +218,7 @@ export interface FileRoutesById {
   '/_authenticated/profissional/lanches': typeof AuthenticatedProfissionalLanchesRoute
   '/_authenticated/profissional/perfil': typeof AuthenticatedProfissionalPerfilRouteWithChildren
   '/_authenticated/profissional/treinos': typeof AuthenticatedProfissionalTreinosRoute
+  '/api/admin/professionals': typeof ApiAdminProfessionalsRoute
   '/api/public/workouts': typeof ApiPublicWorkoutsRoute
   '/_authenticated/aluno/': typeof AuthenticatedAlunoIndexRoute
   '/_authenticated/profissional/': typeof AuthenticatedProfissionalIndexRoute
@@ -215,6 +234,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/aluno/compras'
     | '/aluno/perfil'
+    | '/profissional/admin'
     | '/profissional/alimentos'
     | '/profissional/avaliacao'
     | '/profissional/backup'
@@ -223,6 +243,7 @@ export interface FileRouteTypes {
     | '/profissional/lanches'
     | '/profissional/perfil'
     | '/profissional/treinos'
+    | '/api/admin/professionals'
     | '/api/public/workouts'
     | '/aluno/'
     | '/profissional/'
@@ -236,6 +257,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/aluno/compras'
     | '/aluno/perfil'
+    | '/profissional/admin'
     | '/profissional/alimentos'
     | '/profissional/avaliacao'
     | '/profissional/backup'
@@ -243,6 +265,7 @@ export interface FileRouteTypes {
     | '/profissional/dietas'
     | '/profissional/lanches'
     | '/profissional/treinos'
+    | '/api/admin/professionals'
     | '/api/public/workouts'
     | '/aluno'
     | '/profissional'
@@ -257,6 +280,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/aluno/compras'
     | '/_authenticated/aluno/perfil'
+    | '/_authenticated/profissional/admin'
     | '/_authenticated/profissional/alimentos'
     | '/_authenticated/profissional/avaliacao'
     | '/_authenticated/profissional/backup'
@@ -265,6 +289,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profissional/lanches'
     | '/_authenticated/profissional/perfil'
     | '/_authenticated/profissional/treinos'
+    | '/api/admin/professionals'
     | '/api/public/workouts'
     | '/_authenticated/aluno/'
     | '/_authenticated/profissional/'
@@ -278,6 +303,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiAdminProfessionalsRoute: typeof ApiAdminProfessionalsRoute
   ApiPublicWorkoutsRoute: typeof ApiPublicWorkoutsRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
 }
@@ -331,6 +357,13 @@ declare module '@tanstack/react-router' {
       path: '/profissional'
       fullPath: '/profissional/'
       preLoaderRoute: typeof AuthenticatedProfissionalIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/profissional/admin': {
+      id: '/_authenticated/profissional/admin'
+      path: '/profissional/admin'
+      fullPath: '/profissional/admin'
+      preLoaderRoute: typeof AuthenticatedProfissionalAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/profissional/alimentos': {
@@ -388,6 +421,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/profissional/treinos'
       preLoaderRoute: typeof AuthenticatedProfissionalTreinosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/admin/professionals': {
+      id: '/api/admin/professionals'
+      path: '/api/admin/professionals'
+      fullPath: '/api/admin/professionals'
+      preLoaderRoute: typeof ApiAdminProfessionalsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/workouts': {
       id: '/api/public/workouts'
@@ -448,6 +488,7 @@ const AuthenticatedProfissionalPerfilRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAlunoComprasRoute: typeof AuthenticatedAlunoComprasRoute
   AuthenticatedAlunoPerfilRoute: typeof AuthenticatedAlunoPerfilRoute
+  AuthenticatedProfissionalAdminRoute: typeof AuthenticatedProfissionalAdminRoute
   AuthenticatedProfissionalAlimentosRoute: typeof AuthenticatedProfissionalAlimentosRoute
   AuthenticatedProfissionalAvaliacaoRoute: typeof AuthenticatedProfissionalAvaliacaoRoute
   AuthenticatedProfissionalBackupRoute: typeof AuthenticatedProfissionalBackupRoute
@@ -464,6 +505,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAlunoComprasRoute: AuthenticatedAlunoComprasRoute,
   AuthenticatedAlunoPerfilRoute: AuthenticatedAlunoPerfilRoute,
+  AuthenticatedProfissionalAdminRoute: AuthenticatedProfissionalAdminRoute,
   AuthenticatedProfissionalAlimentosRoute:
     AuthenticatedProfissionalAlimentosRoute,
   AuthenticatedProfissionalAvaliacaoRoute:
@@ -488,6 +530,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiAdminProfessionalsRoute: ApiAdminProfessionalsRoute,
   ApiPublicWorkoutsRoute: ApiPublicWorkoutsRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
 }

@@ -7,6 +7,10 @@ import { useState } from "react";
 const mocks = vi.hoisted(() => ({ issue: vi.fn(), error: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => mocks.issue }));
 vi.mock("@/lib/training-sso.functions", () => ({ createTrainingLoginToken: vi.fn() }));
+vi.mock("@/lib/partner-apps", () => ({
+  TRAINING_DIARY_URL: "http://training.test",
+  resolveNutritionAppOrigin: () => "http://nutrition.test",
+}));
 vi.mock("sonner", () => ({ toast: { error: mocks.error } }));
 afterEach(() => { cleanup(); document.documentElement.classList.remove("dark"); vi.restoreAllMocks(); mocks.issue.mockReset(); mocks.error.mockReset(); });
 

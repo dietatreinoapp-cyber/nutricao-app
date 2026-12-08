@@ -5,7 +5,10 @@ import { ProfessionalTrainingEmbed } from "./ProfessionalTrainingEmbed";
 const { issue } = vi.hoisted(() => ({ issue: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => issue }));
 vi.mock("@/lib/training-sso.functions", () => ({ createTrainingTrainerLoginToken: vi.fn() }));
-vi.mock("@/lib/partner-apps", () => ({ TRAINING_DIARY_URL: "http://training.test" }));
+vi.mock("@/lib/partner-apps", () => ({
+  TRAINING_DIARY_URL: "http://training.test",
+  resolveNutritionAppOrigin: () => "http://nutrition.test",
+}));
 vi.mock("@/lib/training-resume", () => ({ watchTrainingResume: () => () => undefined }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
