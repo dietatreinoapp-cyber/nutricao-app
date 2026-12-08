@@ -15,7 +15,6 @@ import aguaIcon from "@/assets/diary-icons/agua.png.asset.json";
 import treinoIcon from "@/assets/diary-icons/treino.png.asset.json";
 import pesoIcon from "@/assets/diary-icons/peso.png.asset.json";
 import notasIcon from "@/assets/diary-icons/notas-v2.png.asset.json";
-import metasIcon from "@/assets/diary-icons/notes-green.png.asset.json";
 import { DiaryCarousel } from "@/components/DiaryCarousel";
 import { allowsManualWorkouts } from "@/lib/patient-dashboard";
 import { Button } from "@/components/ui/button";
@@ -198,9 +197,9 @@ function Today() {
             ),
           },
           {
-            key: "metas",
-            icon: metasIcon.url,
-            label: "Metas",
+            key: "peso",
+            icon: pesoIcon.url,
+            label: "Peso",
             content: (pagination: ReactNode) => (
               <div className="space-y-4">
                 <WeeklyMetasCard
@@ -221,11 +220,12 @@ function Today() {
                     weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
                   }}
                 />
+                <WeightGoal patient={patient} canEdit={false} />
                 {pagination}
+                <WeightChart patient={patient} />
               </div>
             ),
           },
-          { key: "peso", icon: pesoIcon.url, label: "Peso", content: (pagination: ReactNode) => <div className="space-y-4"><WeightGoal patient={patient} canEdit={false} />{pagination}<WeightChart patient={patient} /></div> },
           { key: "historico", icon: notasIcon.url, label: "Histórico", content: (pagination: ReactNode) => <DiaryHistoryCalendar patientId={patient.id} selected={historyDate} onSelect={setHistoryDate} afterCalendar={pagination} /> },
         ] : []),
       ]} />
