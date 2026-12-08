@@ -70,7 +70,7 @@ function Row({ label, value }: { label: string; value: string | null | undefined
   return <p className="flex justify-between gap-3"><span className="text-muted-foreground">{label}</span><span className="truncate text-right">{value || "—"}</span></p>;
 }
 
-export function HelpSection() {
+export function HelpSection({ onBeforeStartTour }: { onBeforeStartTour?: () => void } = {}) {
   const { data } = useMe();
   const me = data as Me | null | undefined;
   const [showFeedback, setShowFeedback] = useState(false);
@@ -89,7 +89,7 @@ export function HelpSection() {
   };
   return (
     <div className="space-y-2">
-      <PatientOnboardingButton />
+      <PatientOnboardingButton {...(onBeforeStartTour ? { onBeforeStart: onBeforeStartTour } : {})} />
       <Button asChild variant="outline" className="w-full"><a href={supportWhatsappUrl()} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-2 h-4 w-4" />Falar no WhatsApp</a></Button>
       {!showFeedback ? <Button variant="outline" className="w-full" onClick={() => setShowFeedback(true)}>Feedback do app</Button> : (
         <div className="space-y-2">

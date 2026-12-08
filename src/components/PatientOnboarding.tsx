@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SpotlightTour, type SpotlightStep } from "@/components/SpotlightTour";
@@ -109,6 +109,64 @@ const STEPS: SpotlightStep[] = [
   },
 ];
 
+type PatientTourContextValue = {
+  tourActive: boolean;
+  startTour: (beforeOpen?: () => void) => void;
+  registerPrepareStep: (fn: ((step: SpotlightStep) => void) | undefined) => void;
+};
+
+const PatientTourContext = createContext<PatientTourContextValue | null>(null);
+
+/** Single tour instance for the student shell (auto + manual); survives settings sheet close. */
+export function PatientTourProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const prepareStepRef = useRef<((step: SpotlightStep) => void) | undefined>(undefined);
+
+  const registerPrepareStep = useCallback((fn: ((step: SpotlightStep) => void) | undefined) => {
+    prepareStepRef.current = fn;
+  }, []);
+
+  const startTour = useCallback((beforeOpen?: () => void) => {
+    beforeOpen?.();
+    requestAnimationFrame(() => setOpen(true));
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(STORAGE_KEY)) startTour();
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- first visit only
+  }, []);
+
+  const onPrepareStep = useCallback((step: SpotlightStep) => {
+    prepareStepRef.current?.(step);
+  }, []);
+
+  return (
+    <PatientTourContext.Provider value={{ tourActive: open, startTour, registerPrepareStep }}>
+      {children}
+      <PatientOnboarding open={open} onOpenChange={setOpen} onPrepareStep={onPrepareStep} />
+    </PatientTourContext.Provider>
+  );
+}
+
+export function usePatientTour() {
+  const ctx = useContext(PatientTourContext);
+  if (!ctx) throw new Error("usePatientTour must be used within PatientTourProvider");
+  return ctx;
+}
+
+/** Registers diary tab/accordion preparation while the Diário route is mounted. */
+export function usePatientTourPrepareStep(prepare: (step: SpotlightStep) => void) {
+  const { registerPrepareStep } = usePatientTour();
+  useEffect(() => {
+    registerPrepareStep(prepare);
+    return () => registerPrepareStep(undefined);
+  }, [prepare, registerPrepareStep]);
+}
+
 export function PatientOnboarding({
   open,
   onOpenChange,
@@ -156,43 +214,35 @@ export function PatientOnboarding({
   );
 }
 
-/** Abre automaticamente no primeiro acesso do paciente. */
+/** @deprecated Use PatientTourProvider + usePatientTourPrepareStep */
 export function PatientOnboardingAuto({
   onPrepareStep,
   onActiveChange,
 }: {
   onPrepareStep?: (step: SpotlightStep) => void;
-  /** Fires when the tutorial opens or closes (e.g. suppress weekly check-in). */
   onActiveChange?: (active: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const setOpenTracked = (value: boolean) => {
-    setOpen(value);
-    onActiveChange?.(value);
-  };
+  const { tourActive, registerPrepareStep } = usePatientTour();
   useEffect(() => {
-    try {
-      if (!localStorage.getItem(STORAGE_KEY)) setOpenTracked(true);
-    } catch {
-      /* ignore */
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
-  }, []);
-  return <PatientOnboarding open={open} onOpenChange={setOpenTracked} onPrepareStep={onPrepareStep} />;
+    registerPrepareStep(onPrepareStep);
+    return () => registerPrepareStep(undefined);
+  }, [onPrepareStep, registerPrepareStep]);
+  useEffect(() => {
+    onActiveChange?.(tourActive);
+  }, [tourActive, onActiveChange]);
+  return null;
 }
 
-export function PatientOnboardingButton({
-  onPrepareStep,
-}: {
-  onPrepareStep?: (step: SpotlightStep) => void;
-}) {
-  const [open, setOpen] = useState(false);
+export function PatientOnboardingButton({ onBeforeStart }: { onBeforeStart?: () => void }) {
+  const { startTour } = usePatientTour();
   return (
-    <>
-      <Button variant="outline" className="w-full" onClick={() => setOpen(true)}>
-        <HelpCircle className="mr-2 h-4 w-4" /> Como usar o app
-      </Button>
-      <PatientOnboarding open={open} onOpenChange={setOpen} onPrepareStep={onPrepareStep} />
-    </>
+    <Button
+      variant="outline"
+      className="w-full"
+      type="button"
+      onClick={() => startTour(onBeforeStart)}
+    >
+      <HelpCircle className="mr-2 h-4 w-4" /> Como usar o app
+    </Button>
   );
 }

@@ -13,6 +13,7 @@ import navCompras from "@/assets/nav-compras.png.asset.json";
 import navPerfil from "@/assets/nav-perfil.png.asset.json";
 import { useQuery } from "@tanstack/react-query";
 import { TrainingEmbedChromeProvider, useTrainingEmbedChrome } from "@/components/TrainingEmbedChrome";
+import { PatientTourProvider } from "@/components/PatientOnboarding";
 import { cn } from "@/lib/utils";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
@@ -69,12 +70,14 @@ function Layout() {
   if (role !== "professional") {
     return (
       <TrainingEmbedChromeProvider>
-        <StudentShell
-          patientName={myPatient?.full_name ?? ""}
-          accessBlocked={Boolean(myPatient?.access_blocked)}
-          pathname={pathname}
-          onSignOut={signOut}
-        />
+        <PatientTourProvider>
+          <StudentShell
+            patientName={myPatient?.full_name ?? ""}
+            accessBlocked={Boolean(myPatient?.access_blocked)}
+            pathname={pathname}
+            onSignOut={signOut}
+          />
+        </PatientTourProvider>
       </TrainingEmbedChromeProvider>
     );
   }
