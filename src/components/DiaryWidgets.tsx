@@ -725,7 +725,8 @@ export function SummaryPanel({ consumed, burned, target }: { consumed: Macros; b
   ];
   return (
     <div className={diaryHeroCard}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+      <h2 className={`font-display text-2xl font-medium leading-none ${diaryHeroText}`}>Dieta</h2>
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
         <SideStat value={consumed.kcal} label="Consumidas" />
         <RemainingRing rest={rest} available={goal + burned} />
         <SideStat value={burned} label="Gastas" />
