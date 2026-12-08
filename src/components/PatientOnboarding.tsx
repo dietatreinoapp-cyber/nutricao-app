@@ -119,8 +119,10 @@ export function PatientOnboarding({
   onPrepareStep?: (step: SpotlightStep) => void;
 }) {
   const [step, setStep] = useState(0);
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (open) setStep(0);
+    if (open && !wasOpen.current) setStep(0);
+    wasOpen.current = open;
   }, [open]);
   const prepareRef = useRef(onPrepareStep);
   prepareRef.current = onPrepareStep;
@@ -157,18 +159,26 @@ export function PatientOnboarding({
 /** Abre automaticamente no primeiro acesso do paciente. */
 export function PatientOnboardingAuto({
   onPrepareStep,
+  onActiveChange,
 }: {
   onPrepareStep?: (step: SpotlightStep) => void;
+  /** Fires when the tutorial opens or closes (e.g. suppress weekly check-in). */
+  onActiveChange?: (active: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const setOpenTracked = (value: boolean) => {
+    setOpen(value);
+    onActiveChange?.(value);
+  };
   useEffect(() => {
     try {
-      if (!localStorage.getItem(STORAGE_KEY)) setOpen(true);
+      if (!localStorage.getItem(STORAGE_KEY)) setOpenTracked(true);
     } catch {
       /* ignore */
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
-  return <PatientOnboarding open={open} onOpenChange={setOpen} onPrepareStep={onPrepareStep} />;
+  return <PatientOnboarding open={open} onOpenChange={setOpenTracked} onPrepareStep={onPrepareStep} />;
 }
 
 export function PatientOnboardingButton({

@@ -17,14 +17,15 @@ export type SpotlightStep = {
 
 type Rect = { top: number; left: number; width: number; height: number };
 
-function readTarget(selector?: string): Rect | null {
+function measureTarget(selector: string | undefined, scroll: boolean): Rect | null {
   if (!selector || typeof document === "undefined") return null;
   const el = document.querySelector(selector);
   if (!el) return null;
-  const r = el.getBoundingClientRect();
-  if (r.width < 2 && r.height < 2) return null;
-  el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  if (scroll) {
+    el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }
   const fresh = el.getBoundingClientRect();
+  if (fresh.width < 2 && fresh.height < 2) return null;
   const pad = 8;
   return {
     top: Math.max(8, fresh.top - pad),
@@ -60,18 +61,23 @@ export function SpotlightTour({
   const last = stepIndex === stepCount - 1;
 
   useLayoutEffect(() => {
-    if (!open) return;
-    const sync = () => setRect(readTarget(step.target ? `[data-tour="${step.target}"]` : undefined));
+    if (!open) {
+      setRect(null);
+      return;
+    }
+    const selector = step.target ? `[data-tour="${step.target}"]` : undefined;
+    const measure = (scroll: boolean) => setRect(measureTarget(selector, scroll));
     const delay = step.tab || step.openMeal ? 220 : 80;
-    const timer = window.setTimeout(sync, delay);
-    const retry = step.target ? window.setTimeout(sync, delay + 180) : undefined;
-    window.addEventListener("resize", sync);
-    window.addEventListener("scroll", sync, true);
+    const timer = window.setTimeout(() => measure(true), delay);
+    const retry = step.target ? window.setTimeout(() => measure(true), delay + 180) : undefined;
+    const reflow = () => measure(false);
+    window.addEventListener("resize", reflow);
+    window.addEventListener("scroll", reflow, true);
     return () => {
       window.clearTimeout(timer);
       if (retry !== undefined) window.clearTimeout(retry);
-      window.removeEventListener("resize", sync);
-      window.removeEventListener("scroll", sync, true);
+      window.removeEventListener("resize", reflow);
+      window.removeEventListener("scroll", reflow, true);
     };
   }, [open, step.target, step.tab, step.openMeal, stepIndex]);
 
@@ -98,7 +104,7 @@ export function SpotlightTour({
       {rect && (
         <div
           aria-hidden
-          className="pointer-events-none absolute z-[81] rounded-2xl ring-2 ring-[#F25830] ring-offset-2 ring-offset-transparent"
+          className="absolute z-[81] cursor-default rounded-2xl ring-2 ring-[#F25830] ring-offset-2 ring-offset-transparent"
           style={{
             top: rect.top,
             left: rect.left,
@@ -154,15 +160,15 @@ export function SpotlightTour({
         <div className="mt-3 flex gap-2">
           {footerStart}
           {stepIndex > 0 ? (
-            <Button variant="outline" className="flex-1" onClick={onPrev}>
+            <Button type="button" variant="outline" className="flex-1" onClick={onPrev}>
               Voltar
             </Button>
           ) : (
-            <Button variant="ghost" className="flex-1" onClick={onClose}>
+            <Button type="button" variant="ghost" className="flex-1" onClick={onClose}>
               Pular
             </Button>
           )}
-          <Button className="flex-1" onClick={() => (last ? onClose() : onNext())}>
+          <Button type="button" className="flex-1" onClick={() => (last ? onClose() : onNext())}>
             {last ? "Começar" : "Próximo"}
           </Button>
         </div>

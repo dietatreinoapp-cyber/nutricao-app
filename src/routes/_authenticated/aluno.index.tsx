@@ -90,6 +90,7 @@ function Today() {
   const [trainingOpenRequest, setTrainingOpenRequest] = useState(0);
   const [historyDate, setHistoryDate] = useState(() => new Date());
   const [mealAccordion, setMealAccordion] = useState<string | undefined>(undefined);
+  const [tourOpen, setTourOpen] = useState(false);
   const prepareTourStep = useCallback((step: SpotlightStep) => {
     if (step.tab) setTab(step.tab);
     setMealAccordion(step.openMeal ? "0" : undefined);
@@ -130,7 +131,7 @@ function Today() {
 
   return (
     <div className="space-y-6">
-      <PatientOnboardingAuto onPrepareStep={prepareTourStep} />
+      <PatientOnboardingAuto onPrepareStep={prepareTourStep} onActiveChange={setTourOpen} />
       <div className="mb-8" data-tour="diary-date">
         <Popover open={calOpen} onOpenChange={setCalOpen}>
           <PopoverTrigger asChild>
@@ -165,7 +166,9 @@ function Today() {
         </div>
       </div>
       <PatientReminders patientId={patient?.id} date={iso} />
-      <WeeklyCheckin patientId={patient?.id} today={iso} isToday={offset === 0} requestedWeek={checkin} dailyKcal={dailyBaseGoal(diet)} meals={meals} weightKg={weightKg ?? null} />
+      {!tourOpen && (
+        <WeeklyCheckin patientId={patient?.id} today={iso} isToday={offset === 0} requestedWeek={checkin} dailyKcal={dailyBaseGoal(diet)} meals={meals} weightKg={weightKg ?? null} />
+      )}
       {isLoading && <p className="text-muted-foreground">Carregando...</p>}
       <DiaryCarousel
         activeKey={tab === "metas" ? "peso" : tab}
