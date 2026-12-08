@@ -235,7 +235,11 @@ export function DiaryWeightCard({ patientId }: { patientId: string }) {
   const qc = useQueryClient();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [priorKg, setPriorKg] = useState<number | null>(null);
   const today = toISODate(new Date());
+  useEffect(() => {
+    setPriorKg(null);
+  }, [patientId, today]);
   const { data: logs, isLoading } = useQuery({
     queryKey: ["weight-logs", patientId, "diary-card"],
     queryFn: async () => {
@@ -259,13 +263,17 @@ export function DiaryWeightCard({ patientId }: { patientId: string }) {
     },
   });
   const current = logs?.[0];
-  const previous = logs?.[1];
+  const previousKg =
+    priorKg != null && current?.logged_on === today
+      ? priorKg
+      : logs?.[1]?.weight_kg;
   const save = async () => {
     const value = parseFloat(draft.replace(",", "."));
     if (!(value > 0)) {
       toast.error("Informe o peso");
       return;
     }
+    const beforeKg = current?.weight_kg ?? null;
     setBusy(true);
     try {
       const { error } = await db.from("weight_logs").upsert(
@@ -276,6 +284,7 @@ export function DiaryWeightCard({ patientId }: { patientId: string }) {
       const { data: all } = await db.from("weight_logs").select("logged_on, weight_kg").eq("patient_id", patientId);
       const synced = latestValidWeight(all ?? []);
       if (synced != null) await db.from("patients").update({ weight_kg: synced }).eq("id", patientId);
+      if (beforeKg != null) setPriorKg(beforeKg);
       setDraft("");
       toast.success("Peso registrado");
       await Promise.all([
@@ -297,24 +306,24 @@ export function DiaryWeightCard({ patientId }: { patientId: string }) {
   }
   return (
     <section className={diaryWeightCard} data-tour="peso-card">
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <p className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-ink dark:text-[#F5F1E8]">
-          <span className="font-display text-sm font-normal">Peso</span>
-          <span className="font-display text-base font-medium tabular-nums">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <p className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="font-display text-sm font-normal text-ink dark:text-[#F5F1E8]">Peso</span>
+          <span className="font-display text-base font-medium tabular-nums text-ink dark:text-[#F5F1E8]">
             {current ? `${formatWeightKg(current.weight_kg)} kg` : "—"}
           </span>
           {current && (
             <span className={cn("font-sans text-xs font-normal", diaryWeightMuted)}>({brWeightDate(current.logged_on)})</span>
           )}
         </p>
-        {previous && (
+        {previousKg != null && (
           <p className={cn("shrink-0 text-right font-sans text-xs font-normal tabular-nums", diaryWeightAccent)}>
-            Anterior: {formatWeightKg(previous.weight_kg)}kg
+            Anterior: {formatWeightKg(previousKg)} kg
           </p>
         )}
       </div>
       <form
-        className="mt-4 flex min-w-0 flex-wrap items-center gap-2"
+        className="mt-4 flex min-w-0 items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
