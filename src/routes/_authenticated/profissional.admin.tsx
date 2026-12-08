@@ -16,6 +16,7 @@ import {
   upsertApprovedProfessional,
   type ApprovedProfessionalRow,
 } from "@/lib/platform-admin.functions";
+import { PlatformPromptGenerator } from "@/components/PlatformPromptGenerator";
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("pt-BR", {
     day: "2-digit",
@@ -98,6 +99,8 @@ function PlatformAdminPage() {
           Cadastre e gerencie nutricionistas/treinadores autorizados a usar o painel profissional e o app de treino.
         </p>
       </header>
+
+      <PlatformPromptGenerator />
 
       <section className="rounded-xl border bg-card p-6 shadow-sm">
         <h2 className="mb-4 text-lg font-semibold">Autorizar novo profissional</h2>
