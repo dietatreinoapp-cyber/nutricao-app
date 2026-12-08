@@ -12,4 +12,9 @@ export function hasUnreadNotices(notices: PatientNotice[], now = Date.now()) {
   return openNotices(notices, now).some((n) => !n.read_at);
 }
 
+/** Notices the patient already opened and can remove from the inbox. */
+export function readNoticesToClear(notices: PatientNotice[], now = Date.now()) {
+  return openNotices(notices, now).filter((n) => !!n.read_at);
+}
+
 export const checkinSnoozeKey = (patientId: string, week: string) => `ccg-checkin-snooze:${patientId}:${week}`;

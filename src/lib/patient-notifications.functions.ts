@@ -21,6 +21,25 @@ export const readPatientNotice = createServerFn({ method: "POST" })
     if (error) throw error;
   });
 
+export const clearReadPatientNotices = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: patient, error: patientError } = await context.supabase.from("patients").select("id").eq("user_id", context.userId).maybeSingle();
+    if (patientError) throw patientError;
+    if (!patient) return { cleared: 0 };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const now = new Date().toISOString();
+    const { data, error } = await supabaseAdmin
+      .from("patient_notifications")
+      .update({ resolved_at: now })
+      .eq("patient_id", patient.id)
+      .not("read_at", "is", null)
+      .is("resolved_at", null)
+      .select("id");
+    if (error) throw error;
+    return { cleared: data?.length ?? 0 };
+  });
+
 export const deferPatientCheckin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ patientId: z.string().uuid(), week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))

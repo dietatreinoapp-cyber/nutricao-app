@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SpotlightTour, type SpotlightStep } from "@/components/SpotlightTour";
@@ -28,6 +28,7 @@ const STEPS: SpotlightStep[] = [
     text: "Comeu algo diferente? Tire uma foto do prato e o app identifica os alimentos para você.",
     target: "meal-photo",
     tab: "macros",
+    openMeal: true,
     tips: [
       "No Diário, abra a refeição e toque na câmera ao lado de “Registrar refeição”.",
       "Fotografe o prato (ou escolha uma imagem da galeria).",
@@ -40,6 +41,7 @@ const STEPS: SpotlightStep[] = [
     text: "Prefere falar? Conte o que comeu e o app monta a refeição com os gramas para você.",
     target: "meal-voice",
     tab: "macros",
+    openMeal: true,
     tips: [
       "No Diário, abra a refeição e toque no microfone ao lado de “Registrar refeição”.",
       "Na primeira vez, permita o uso do microfone.",
@@ -53,6 +55,7 @@ const STEPS: SpotlightStep[] = [
     text: "Depois de marcar os alimentos, confirme o registro neste botão.",
     target: "meal-register",
     tab: "macros",
+    openMeal: true,
     tips: ["Toque em “Registrar refeição” para salvar o que você comeu neste horário."],
   },
   {
@@ -119,11 +122,13 @@ export function PatientOnboarding({
   useEffect(() => {
     if (open) setStep(0);
   }, [open]);
+  const prepareRef = useRef(onPrepareStep);
+  prepareRef.current = onPrepareStep;
   useEffect(() => {
     if (!open) return;
     const current = STEPS[step];
-    if (current) onPrepareStep?.(current);
-  }, [open, step, onPrepareStep]);
+    if (current) prepareRef.current?.(current);
+  }, [open, step]);
 
   const current = STEPS[step] ?? STEPS[0]!;
   const close = () => {

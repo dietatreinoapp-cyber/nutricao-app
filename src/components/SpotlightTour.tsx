@@ -11,6 +11,8 @@ export type SpotlightStep = {
   target?: string;
   /** Optional diary carousel tab (or other prepare hook). */
   tab?: string;
+  /** Expand the first meal accordion on the Diário (photo/voice/register steps). */
+  openMeal?: boolean;
 };
 
 type Rect = { top: number; left: number; width: number; height: number };
@@ -60,15 +62,18 @@ export function SpotlightTour({
   useLayoutEffect(() => {
     if (!open) return;
     const sync = () => setRect(readTarget(step.target ? `[data-tour="${step.target}"]` : undefined));
-    const timer = window.setTimeout(sync, 80);
+    const delay = step.tab || step.openMeal ? 220 : 80;
+    const timer = window.setTimeout(sync, delay);
+    const retry = step.target ? window.setTimeout(sync, delay + 180) : undefined;
     window.addEventListener("resize", sync);
     window.addEventListener("scroll", sync, true);
     return () => {
       window.clearTimeout(timer);
+      if (retry !== undefined) window.clearTimeout(retry);
       window.removeEventListener("resize", sync);
       window.removeEventListener("scroll", sync, true);
     };
-  }, [open, step.target, stepIndex]);
+  }, [open, step.target, step.tab, step.openMeal, stepIndex]);
 
   useEffect(() => {
     if (!open) return;
@@ -89,7 +94,7 @@ export function SpotlightTour({
 
   return createPortal(
     <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-labelledby="spotlight-title">
-      <div className="absolute inset-0 bg-black/55" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 bg-black/55" aria-hidden />
       {rect && (
         <div
           aria-hidden
