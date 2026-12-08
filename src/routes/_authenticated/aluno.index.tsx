@@ -5,7 +5,7 @@ import { RichTextView } from "@/components/RichText";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { CalendarDays, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, Check } from "lucide-react";
 import { ptBR } from "date-fns/locale";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -131,35 +131,37 @@ function Today() {
   return (
     <div className="space-y-6">
       <PatientOnboardingAuto onPrepareStep={prepareTourStep} />
-      <div className="mb-8 flex items-end justify-between gap-3" data-tour="diary-date">
+      <div className="mb-8" data-tour="diary-date">
         <Popover open={calOpen} onOpenChange={setCalOpen}>
           <PopoverTrigger asChild>
-            <button type="button" className="min-w-0 flex-1 text-left" aria-label="Escolher data no calendário">
+            <button type="button" className="text-left" aria-label="Escolher data no calendário">
               <p className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-[0.08em] text-brand-ink md:text-xl">{dayMonthLabel(date)}<CalendarDays className="h-5 w-5" /></p>
-              <h1 className="mt-4 font-display text-4xl font-medium text-ink">{relativeDayLabel(offset, date)}</h1>
             </button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
             <Calendar mode="single" selected={date} onSelect={pickDate} locale={ptBR} />
           </PopoverContent>
         </Popover>
-        <div className="mb-1 flex shrink-0 items-center gap-0.5 font-display text-3xl font-medium leading-none text-brand-ink">
-          <button
-            type="button"
-            className="rounded-lg px-2 py-1 transition hover:bg-chip-active"
-            aria-label="Dia anterior"
-            onClick={() => setOffset((value) => value - 1)}
-          >
-            <ChevronLeft className="h-7 w-7" strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            className="rounded-lg px-2 py-1 transition hover:bg-chip-active"
-            aria-label="Próximo dia"
-            onClick={() => setOffset((value) => value + 1)}
-          >
-            <ChevronRight className="h-7 w-7" strokeWidth={2} />
-          </button>
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <h1 className="min-w-0 font-display text-4xl font-medium text-ink">{relativeDayLabel(offset, date)}</h1>
+          <div className="flex shrink-0 items-center gap-3 font-display text-4xl font-medium leading-none text-brand-ink">
+            <button
+              type="button"
+              className="rounded-lg px-1 py-0.5 transition hover:bg-chip-active"
+              aria-label="Dia anterior"
+              onClick={() => setOffset((value) => value - 1)}
+            >
+              {"<"}
+            </button>
+            <button
+              type="button"
+              className="rounded-lg px-1 py-0.5 transition hover:bg-chip-active"
+              aria-label="Próximo dia"
+              onClick={() => setOffset((value) => value + 1)}
+            >
+              {">"}
+            </button>
+          </div>
         </div>
       </div>
       <PatientReminders patientId={patient?.id} date={iso} />
