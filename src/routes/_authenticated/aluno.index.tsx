@@ -5,7 +5,7 @@ import { RichTextView } from "@/components/RichText";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { CalendarDays, Check } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { ptBR } from "date-fns/locale";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -145,22 +145,22 @@ function Today() {
         </Popover>
         <div className="mt-4 flex items-center justify-between gap-4">
           <h1 className="min-w-0 font-display text-4xl font-medium text-ink">{relativeDayLabel(offset, date)}</h1>
-          <div className="flex shrink-0 items-center font-display text-4xl font-medium leading-none tracking-tight text-brand-ink">
+          <div className="-space-x-1 flex shrink-0 items-center text-brand-ink">
             <button
               type="button"
-              className="rounded-l-lg py-0.5 pl-1 pr-0.5 transition hover:bg-chip-active"
+              className="inline-flex items-center justify-center bg-transparent p-0.5"
               aria-label="Dia anterior"
               onClick={() => setOffset((value) => value - 1)}
             >
-              {"<"}
+              <ChevronLeft className="h-9 w-9" aria-hidden />
             </button>
             <button
               type="button"
-              className="rounded-r-lg py-0.5 pl-0.5 pr-1 transition hover:bg-chip-active"
+              className="inline-flex items-center justify-center bg-transparent p-0.5"
               aria-label="Próximo dia"
               onClick={() => setOffset((value) => value + 1)}
             >
-              {">"}
+              <ChevronRight className="h-9 w-9" aria-hidden />
             </button>
           </div>
         </div>
