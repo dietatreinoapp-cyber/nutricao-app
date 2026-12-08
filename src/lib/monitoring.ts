@@ -224,6 +224,22 @@ export function buildDiaryPatientMetas(ctx: DiaryMetasContext): { dieta: DiaryPa
   return { dieta, treino };
 }
 
+/** Totais da caixa Metas do carrossel a partir das metas ativas do diário. */
+export function diaryMetasCarouselStats(metas: { dieta: DiaryPatientMeta[]; treino: DiaryPatientMeta[] }) {
+  const dietDone = metas.dieta.filter((m) => m.status === "done").length;
+  const dietGoal = metas.dieta.length;
+  const workoutDone = metas.treino.filter((m) => m.status === "done").length;
+  const workoutGoal = metas.treino.length;
+  return {
+    dietDone,
+    dietGoal,
+    workoutDone,
+    workoutGoal,
+    achieved: dietDone + workoutDone,
+    total: dietGoal + workoutGoal,
+  };
+}
+
 export function checkinEstimates(checkins: EstimateCheckin[]) {
   const days = new Map<string, number>();
   const ranges: { from: string; to: string; kcal: number }[] = [];

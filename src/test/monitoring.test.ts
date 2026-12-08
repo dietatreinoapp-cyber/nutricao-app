@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildDiaryPatientMetas,
+  diaryMetasCarouselStats,
   estimatedDailyKcal,
   healthStatus,
   isMonday,
@@ -62,6 +63,7 @@ describe("monitoring rules", () => {
     expect(m.dieta.find((x) => x.id === "water-day")?.status).toBe("done");
     expect(m.dieta.find((x) => x.id === "no-skip-week")?.status).toBe("failed");
     expect(m.treino.find((x) => x.id === "workout-week")?.status).toBe("pending");
+    expect(diaryMetasCarouselStats(m)).toMatchObject({ dietDone: 3, dietGoal: 5, workoutDone: 0, workoutGoal: 1, achieved: 3, total: 6 });
   });
   it("strength capped at 60 minutes, cardio not", () => {
     expect(billableMinutes("Musculação", 90)).toBe(60);

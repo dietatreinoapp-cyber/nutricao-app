@@ -20,8 +20,8 @@ import { ACTIVITIES_MET, adjustedLogItems, billableMinutes, rescaleLoggedItem, r
 import { useTrainingEmbedChrome } from "@/components/TrainingEmbedChrome";
 import {
   buildDiaryPatientMetas,
+  diaryMetasCarouselStats,
   weeklyMetasGoals,
-  weeklyMetasProgress,
   weekStart,
   type DiaryMetaStatus,
   type DiaryPatientMeta,
@@ -69,7 +69,7 @@ const useRefresh = (patientId: string, date: string) => {
   const qc = useQueryClient();
   return () => {
     void qc.invalidateQueries({ queryKey: ["day-logs", patientId, date] });
-    void qc.invalidateQueries({ queryKey: ["week-metas", patientId] });
+    void qc.invalidateQueries({ queryKey: ["diary-patient-metas", patientId] });
     void qc.invalidateQueries({ queryKey: ["week-treinos", patientId] });
   };
 };
@@ -90,7 +90,7 @@ const diaryPanelChevron = "[&>svg]:text-[#1D473B] dark:[&>svg]:text-[#F25830]";
 const diaryPanelDivider = "h-px rounded-full bg-[#4e5e59] dark:bg-[#51322c]";
 const diaryPillActive = "bg-[#1D473B] text-[#F5F1E8] dark:bg-[#F25830] dark:text-[#191919]";
 const diaryPillIdle =
-  "border border-[#4e5e59] bg-[#fdfbf8] text-[#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:text-[#F25830]";
+  "border border-[#4e5e59] bg-[#fdfbf8] text-[#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:text-[#F5F1E8]";
 const diarySelectField =
   "mt-1 box-border h-10 w-full appearance-none rounded-lg border border-[#4e5e59] bg-[#fdfbf8] bg-[length:1rem] bg-[right_0.65rem_center] bg-no-repeat px-3 pr-9 font-sans text-sm text-ink dark:border-[#51322c] dark:bg-[#2b2b2b] dark:text-[#F5F1E8]";
 const diaryGuidelineKeys = [
@@ -290,6 +290,7 @@ export function DiaryWeightCard({ patientId }: { patientId: string }) {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["weight-logs", patientId] }),
         qc.invalidateQueries({ queryKey: ["weight-logs", patientId, "diary-card"] }),
+        qc.invalidateQueries({ queryKey: ["diary-patient-metas", patientId] }),
         qc.invalidateQueries({ queryKey: ["weight-history", patientId] }),
         qc.invalidateQueries({ queryKey: ["my-patient"] }),
         qc.invalidateQueries({ queryKey: ["patients"] }),
@@ -364,6 +365,7 @@ function DiaryMetaCheck({ status }: { status: DiaryMetaStatus }) {
 
 function DiaryMetaRow({ meta }: { meta: DiaryPatientMeta }) {
   const failed = meta.status === "failed";
+  const undone = meta.status !== "done";
   const period =
     meta.period === "dia" ? "(dia)" : meta.period === "semana" ? "(semana)" : "(mês)";
   return (
@@ -371,20 +373,37 @@ function DiaryMetaRow({ meta }: { meta: DiaryPatientMeta }) {
       <DiaryMetaCheck status={meta.status} />
       <p
         className={cn(
-          "min-w-0 flex-1 font-sans text-sm leading-snug",
-          failed
-            ? "text-[#4e5e59] line-through opacity-50 decoration-[#4e5e59] dark:text-[#965d52] dark:decoration-[#965d52]"
-            : "text-ink dark:text-[#F5F1E8]",
+          "min-w-0 flex-1 font-sans text-sm font-normal leading-snug",
+          failed &&
+            "text-[#4e5e59] line-through opacity-50 decoration-[#4e5e59] decoration-solid dark:text-[#965d52] dark:decoration-[#51322c]",
+          undone && !failed && "text-[#4e5e59] opacity-50 dark:text-[#965d52]",
+          meta.status === "done" && "text-ink dark:text-[#F5F1E8]",
         )}
       >
         {meta.text}{" "}
-        <span className={cn("whitespace-nowrap font-sans", diaryWeightAccent)}>{period}</span>
+        <span className={cn("whitespace-nowrap font-sans font-normal", diaryWeightAccent)}>{period}</span>
       </p>
     </li>
   );
 }
 
-function DiaryMetasPanel({
+type DiaryPatientMetasInput = {
+  patientId: string;
+  date: string;
+  serviceType?: string | null;
+  diet: (DiaryDietGuidelines & { target_fat?: number | null }) | null;
+  consumedToday: Macros;
+  mealsCount: number;
+  todayWaterMl: number;
+  waterGoalMl: number;
+  weightKg: number | null;
+  weightGoals: {
+    weight_goal_target_kg: number | null;
+    weight_goal_weekly_kg: number | null;
+  };
+};
+
+function useDiaryPatientMetas({
   patientId,
   date,
   serviceType,
@@ -395,30 +414,11 @@ function DiaryMetasPanel({
   waterGoalMl: waterGoal,
   weightKg,
   weightGoals,
-}: {
-  patientId: string;
-  date: string;
-  serviceType?: string | null;
-  diet: DiaryDietGuidelines & { target_fat?: number | null };
-  consumedToday: Macros;
-  mealsCount: number;
-  todayWaterMl: number;
-  waterGoalMl: number;
-  weightKg: number | null;
-  weightGoals: {
-    weight_goal_target_kg: number | null;
-    weight_goal_weekly_kg: number | null;
-  };
-}) {
+}: DiaryPatientMetasInput) {
   const monday = weekStart(date);
   const monthStart = `${date.slice(0, 7)}-01`;
-  const [tab, setTab] = useState<"dieta" | "treino">(() => {
-    const g = weeklyMetasGoals(serviceType);
-    return g.dietGoal === 0 && g.workoutGoal > 0 ? "treino" : "dieta";
-  });
-  const pill = (active: boolean) =>
-    cn("h-10 flex-1 rounded-full font-sans text-sm font-normal transition-colors", active ? diaryPillActive : diaryPillIdle);
-  const { data, isLoading } = useQuery({
+  return useQuery({
+    enabled: !!patientId,
     queryKey: ["diary-patient-metas", patientId, monday, date, monthStart],
     queryFn: async () => {
       const [meals, workouts, weights] = await Promise.all([
@@ -453,6 +453,52 @@ function DiaryMetasPanel({
         workoutDates: (workouts.data ?? []).map((r: { log_date: string }) => r.log_date),
       });
     },
+  });
+}
+
+function DiaryMetasPanel({
+  patientId,
+  date,
+  serviceType,
+  diet,
+  consumedToday,
+  mealsCount,
+  todayWaterMl,
+  waterGoalMl: waterGoal,
+  weightKg,
+  weightGoals,
+}: {
+  patientId: string;
+  date: string;
+  serviceType?: string | null;
+  diet: DiaryDietGuidelines & { target_fat?: number | null };
+  consumedToday: Macros;
+  mealsCount: number;
+  todayWaterMl: number;
+  waterGoalMl: number;
+  weightKg: number | null;
+  weightGoals: {
+    weight_goal_target_kg: number | null;
+    weight_goal_weekly_kg: number | null;
+  };
+}) {
+  const [tab, setTab] = useState<"dieta" | "treino">(() => {
+    const g = weeklyMetasGoals(serviceType);
+    return g.dietGoal === 0 && g.workoutGoal > 0 ? "treino" : "dieta";
+  });
+  const pill = (active: boolean) =>
+    cn("h-10 flex-1 rounded-full font-sans text-sm font-normal transition-colors", active ? diaryPillActive : diaryPillIdle);
+  const { data, isLoading } = useDiaryPatientMetas({
+    patientId,
+    date,
+    serviceType,
+    diet,
+    consumedToday,
+    mealsCount,
+    todayWaterMl,
+    waterGoalMl: waterGoal,
+    weightKg,
+    weightGoals,
   });
   const goals = data ?? { dieta: [], treino: [] };
   const list = tab === "dieta" ? goals.dieta : goals.treino;
@@ -719,35 +765,11 @@ export function DiaryStudentPanels({
 
 /** Metas da semana (segunda → dia selecionado) com dados do paciente. */
 export function WeeklyMetasCard({
-  patientId,
-  date,
-  serviceType,
   emptyAsMessage = false,
-}: {
-  patientId: string;
-  date: string;
-  serviceType?: string | null;
-  emptyAsMessage?: boolean;
-}) {
-  const monday = weekStart(date);
-  const goals = weeklyMetasGoals(serviceType);
-  const { data, isLoading } = useQuery({
-    queryKey: ["week-metas", patientId, monday, date],
-    queryFn: async () => {
-      const [meals, workouts] = await Promise.all([
-        db.from("daily_meal_logs").select("log_date").eq("patient_id", patientId).gte("log_date", monday).lte("log_date", date),
-        db.from("workout_logs").select("log_date").eq("patient_id", patientId).gte("log_date", monday).lte("log_date", date),
-      ]);
-      if (meals.error) throw meals.error;
-      if (workouts.error) throw workouts.error;
-      return weeklyMetasProgress(
-        date,
-        (meals.data ?? []).map((r: { log_date: string }) => r.log_date),
-        (workouts.data ?? []).map((r: { log_date: string }) => r.log_date),
-        goals,
-      );
-    },
-  });
+  ...input
+}: DiaryPatientMetasInput & { emptyAsMessage?: boolean }) {
+  const { data: metas, isLoading } = useDiaryPatientMetas(input);
+  const data = metas ? diaryMetasCarouselStats(metas) : null;
   if (isLoading || !data) {
     return emptyAsMessage ? (
       <div className="min-h-[4rem] animate-pulse rounded-lg bg-muted/30" aria-busy="true" aria-label="Carregando metas da semana" />
