@@ -144,10 +144,10 @@ function Today() {
         </Popover>
         <div className="mt-4 flex items-center justify-between gap-4">
           <h1 className="min-w-0 font-display text-4xl font-medium text-ink">{relativeDayLabel(offset, date)}</h1>
-          <div className="flex shrink-0 items-center gap-3 font-display text-4xl font-medium leading-none text-brand-ink">
+          <div className="flex shrink-0 items-center font-display text-4xl font-medium leading-none tracking-tight text-brand-ink">
             <button
               type="button"
-              className="rounded-lg px-1 py-0.5 transition hover:bg-chip-active"
+              className="rounded-l-lg py-0.5 pl-1 pr-0.5 transition hover:bg-chip-active"
               aria-label="Dia anterior"
               onClick={() => setOffset((value) => value - 1)}
             >
@@ -155,7 +155,7 @@ function Today() {
             </button>
             <button
               type="button"
-              className="rounded-lg px-1 py-0.5 transition hover:bg-chip-active"
+              className="rounded-r-lg py-0.5 pl-0.5 pr-1 transition hover:bg-chip-active"
               aria-label="Próximo dia"
               onClick={() => setOffset((value) => value + 1)}
             >
