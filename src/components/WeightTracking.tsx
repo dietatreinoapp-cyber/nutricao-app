@@ -228,7 +228,7 @@ export function WeightEntry({ patient, date: dateProp, trainer = false }: { pati
   );
 }
 
-export function WeightChart({ patient, diary }: { patient: P; diary?: boolean }) {
+export function WeightChart({ patient, diary, inSlide }: { patient: P; diary?: boolean; inSlide?: boolean }) {
   const { data: goal } = useGoal(patient.id);
   const { data: logs = [] } = useLogs(patient.id);
   const weekly = goal?.weight_goal_weekly_kg;
@@ -262,7 +262,10 @@ export function WeightChart({ patient, diary }: { patient: P; diary?: boolean })
       className={cn(
         "space-y-3",
         diary
-          ? "mt-6 rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-5 [--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#F25830] [--wc-grid:rgba(78,94,89,0.6)] [--wc-text:#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#F5F1E8] dark:[--wc-grid:rgba(81,50,44,0.6)] dark:[--wc-text:#F25830]"
+          ? cn(
+              inSlide ? "mt-0" : "mt-6",
+              "rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-5 [--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#F25830] [--wc-grid:rgba(78,94,89,0.6)] [--wc-text:#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#F5F1E8] dark:[--wc-grid:rgba(81,50,44,0.6)] dark:[--wc-text:#F25830]",
+            )
           : "rounded-lg border p-4",
       )}
     >
