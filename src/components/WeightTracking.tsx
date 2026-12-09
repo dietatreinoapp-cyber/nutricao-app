@@ -33,7 +33,17 @@ function useGoal(id: string) {
   });
 }
 
-export function WeightGoal({ patient, canEdit, diary }: { patient: P; canEdit: boolean; diary?: boolean }) {
+export function WeightGoal({
+  patient,
+  canEdit,
+  diary,
+  afterWeightCard,
+}: {
+  patient: P;
+  canEdit: boolean;
+  diary?: boolean;
+  afterWeightCard?: boolean;
+}) {
   const qc = useQueryClient();
   const { data: goal } = useGoal(patient.id);
   const { data: logs = [] } = useLogs(patient.id, !!diary);
@@ -78,6 +88,40 @@ export function WeightGoal({ patient, canEdit, diary }: { patient: P; canEdit: b
   if (diary) {
     const latest = logs.length ? logs[logs.length - 1]! : null;
     const currentKg = latest ? Number(latest.weight_kg) : patient.weight_kg;
+    const metaBlock =
+      targetKg != null ? (
+        <div className={afterWeightCard ? "min-w-0" : "shrink-0 text-right"}>
+          <p className={cn("font-sans text-xs font-normal tabular-nums text-[#4e5e59] dark:text-[#965d52]", afterWeightCard && "text-left")}>
+            Meta: <span className="font-semibold text-ink dark:text-[#F5F1E8]">{fmt(targetKg)} kg</span>
+          </p>
+          {elapsed != null && (
+            <div
+              className={cn(
+                "mt-1 overflow-hidden rounded-full bg-[#e6e3d6] dark:bg-[#3a3a3a]",
+                afterWeightCard ? "h-1.5 w-full max-w-none" : "ml-auto h-1.5 w-[5.5rem]",
+              )}
+            >
+              <div className="h-full rounded-full bg-[#1D473B] dark:bg-[#337d68]" style={{ width: `${elapsed * 100}%` }} />
+            </div>
+          )}
+          {remainingDays != null && (
+            <p className="mt-0.5 font-sans text-[10px] font-normal leading-tight text-[#4e5e59] dark:text-[#965d52]">
+              {remainingDays > 0 ? `Faltam ${remainingDays} dias` : "Período encerrado"}
+            </p>
+          )}
+        </div>
+      ) : null;
+    if (afterWeightCard) {
+      if (!metaBlock) return null;
+      return (
+        <section
+          className="min-w-0 rounded-2xl border border-[#4e5e59] bg-[#fdfbf8] p-4 dark:border-[#51322c] dark:bg-[#2b2b2b]"
+          data-tour="peso-goal-card"
+        >
+          {metaBlock}
+        </section>
+      );
+    }
     return (
       <section
         className="min-w-0 rounded-2xl border border-[#4e5e59] bg-[#fdfbf8] p-4 dark:border-[#51322c] dark:bg-[#2b2b2b]"
@@ -97,23 +141,7 @@ export function WeightGoal({ patient, canEdit, diary }: { patient: P; canEdit: b
               <span className="font-display text-base font-medium tabular-nums text-ink dark:text-[#F5F1E8]">—</span>
             )}
           </p>
-          {targetKg != null && (
-            <div className="shrink-0 text-right">
-              <p className="font-sans text-xs font-normal tabular-nums text-[#4e5e59] dark:text-[#965d52]">
-                Meta: <span className="font-semibold text-ink dark:text-[#F5F1E8]">{fmt(targetKg)} kg</span>
-              </p>
-              {elapsed != null && (
-                <div className="ml-auto mt-1 w-[5.5rem] overflow-hidden rounded-full bg-[#e6e3d6] dark:bg-[#3a3a3a]">
-                  <div className="h-1.5 rounded-full bg-[#1D473B] dark:bg-[#337d68]" style={{ width: `${elapsed * 100}%` }} />
-                </div>
-              )}
-              {remainingDays != null && (
-                <p className="mt-0.5 font-sans text-[10px] font-normal leading-tight text-[#4e5e59] dark:text-[#965d52]">
-                  {remainingDays > 0 ? `Faltam ${remainingDays} dias` : "Período encerrado"}
-                </p>
-              )}
-            </div>
-          )}
+          {metaBlock}
         </div>
       </section>
     );
