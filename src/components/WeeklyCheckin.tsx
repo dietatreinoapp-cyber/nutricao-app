@@ -14,8 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ACTIVITIES_MET, billableMinutes, workoutKcal } from "@/lib/diary";
-import { ADHERENCE_OPTIONS, estimatedDailyKcal, isMonday, lastSevenDays, weekStart, type Adherence } from "@/lib/monitoring";
-import { toISODate } from "@/lib/diary";
+import { ADHERENCE_OPTIONS, calendarDateInSaoPaulo, estimatedDailyKcal, isMonday, lastSevenDays, weekStart, type Adherence } from "@/lib/monitoring";
 import { MealCheckIn, saveLog, toItems, useDayLogs, type DayMeal } from "@/components/DiaryWidgets";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -50,9 +49,10 @@ export function WeeklyCheckin({ patientId, today, isToday, requestedWeek, dailyK
   const navigate = useNavigate();
   const deferCheckin = useServerFn(deferPatientCheckin);
   const defer = useMutation({ mutationFn: deferCheckin, onSuccess: () => qc.invalidateQueries({ queryKey: ["patient-notifications"] }) });
-  const calendarToday = toISODate(new Date());
-  const requested = !!requestedWeek && requestedWeek <= calendarToday && isMonday(requestedWeek);
-  const checkinDate = requested && requestedWeek ? requestedWeek : weekStart(today);
+  const spToday = calendarDateInSaoPaulo();
+  const viewingToday = isToday && today === spToday;
+  const requested = !!requestedWeek && requestedWeek <= spToday && isMonday(requestedWeek);
+  const checkinDate = requested && requestedWeek ? requestedWeek : weekStart(spToday);
   const deferWeek = weekStart(checkinDate);
   const snoozeKey = checkinSnoozeKey(patientId ?? "", checkinDate);
   const [later, setLater] = useState(true);
@@ -69,20 +69,20 @@ export function WeeklyCheckin({ patientId, today, isToday, requestedWeek, dailyK
       if (requested) void navigate({ to: "/aluno", search: {} });
     };
     const tryDefer = (week: string) => defer.mutateAsync({ data: { patientId, week } });
-    try {
-      await tryDefer(deferWeek);
-      hide();
-    } catch {
-      const fallback = weekStart(calendarToday);
-      if (fallback !== deferWeek) {
-        try {
-          await tryDefer(fallback);
-          hide();
-          return;
-        } catch { /* fall through */ }
+    const candidates = [...new Set([deferWeek, weekStart(spToday)])];
+    let synced = false;
+    for (const week of candidates) {
+      if (!isMonday(week) || week > spToday) continue;
+      try {
+        await tryDefer(week);
+        synced = true;
+        break;
+      } catch {
+        /* try próxima segunda válida */
       }
-      toast.error("Não foi possível adiar. Tente novamente.");
     }
+    if (!synced) toast.error("Não foi possível sincronizar o lembrete; o check-in foi ocultado neste aparelho.");
+    hide();
   };
   const [history, setHistory] = useState<{ step: Step; dayIdx: number }[]>([]);
   const [personal, setPersonal] = useState(false);
@@ -92,7 +92,7 @@ export function WeeklyCheckin({ patientId, today, isToday, requestedWeek, dailyK
   const [bowelCons, setBowelCons] = useState<string | null>(null);
   const [sleepHours, setSleepHours] = useState<string | null>(null);
   const [sleepQuality, setSleepQuality] = useState<string | null>(null);
-  const active = !!patientId && (requested || (isToday && isMonday(calendarToday)));
+  const active = !!patientId && (requested || (viewingToday && isMonday(spToday)));
   const { data: done } = useQuery({
     enabled: active,
     queryKey: ["weekly-checkin", patientId, checkinDate],
