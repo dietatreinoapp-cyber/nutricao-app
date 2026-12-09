@@ -7,7 +7,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { householdMeasures } from "@/lib/household-measures";
-import { BadgeCheck, Camera, Check, ChevronDown, Loader2, Mic, Square, SquarePen, Droplets, Dumbbell, NotebookPen, Plus, Search, Trash2, Undo2, X } from "lucide-react";
+import { BadgeCheck, Camera, Check, ChevronDown, Loader2, Mic, Square, SquarePen, Droplets, Dumbbell, NotebookPen, Plus, Search, Star, Trash2, Undo2, X } from "lucide-react";
+import { fetchAllFoods } from "@/lib/foods-api";
+import { isBeverageFoodName, isPlainWaterName } from "@/lib/beverage-foods";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1911,6 +1913,326 @@ export function WorkoutSection({
 async function upsertJournal(patientId: string, date: string, patch: Record<string, unknown>) {
   const { error } = await db.from("daily_journal").upsert({ patient_id: patientId, log_date: date, ...patch }, { onConflict: "patient_id,log_date" });
   if (error) throw error;
+}
+
+const OTHER_DRINK_SOURCE = "other_drink";
+type DrinkFood = { id: string; name: string; kcal: number; carbs: number; protein: number; fat: number; fiber: number };
+
+function drinkFieldBox(className?: string) {
+  return cn(
+    "h-10 rounded-lg border border-[#4e5e59] bg-[#fdfbf8] font-sans text-sm dark:border-[#51322c] dark:bg-[#191919]",
+    className,
+  );
+}
+
+function OtherDrinksSearchDialog({
+  open,
+  onOpenChange,
+  onPick,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPick: (food: DrinkFood) => void;
+}) {
+  const [q, setQ] = useState("");
+  const viewportStyle = useKeyboardViewport(open);
+  const { data: foods = [] } = useQuery({
+    queryKey: ["foods"],
+    queryFn: () => fetchAllFoods() as Promise<DrinkFood[]>,
+    enabled: open,
+  });
+  const term = q.trim().toLowerCase();
+  const list = foods
+    .filter((f) => isBeverageFoodName(f.name) && !isPlainWaterName(f.name))
+    .filter((f) => !term || f.name.toLowerCase().includes(term))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 50);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent style={viewportStyle} className="max-h-[90dvh] overflow-y-auto overscroll-contain [&>button:last-child]:hidden">
+        <div className="flex items-center justify-between">
+          <DialogTitle className="font-display text-xl font-medium">Buscar bebida</DialogTitle>
+          <DialogClose aria-label="Fechar" className="text-[#4e5e59] dark:text-[#965d52]">
+            <X className="h-7 w-7" />
+          </DialogClose>
+        </div>
+        <label className="flex items-center gap-2 rounded-xl border border-[#4e5e59] bg-[#fdfbf8] px-3 py-2.5 font-sans text-[#4e5e59] dark:border-[#51322c] dark:bg-[#2b2b2b]">
+          <Search className="h-5 w-5 shrink-0" />
+          <input
+            className="min-w-0 w-full bg-transparent font-sans text-base outline-none placeholder:text-[#4e5e59]/60 dark:placeholder:text-[#F5F1E8]/60"
+            placeholder="Buscar bebida"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </label>
+        <ul className="max-h-80 overflow-y-auto rounded-xl border border-[#4e5e59] bg-[#fdfbf8] font-sans divide-y divide-[#4e5e59] dark:divide-[#51322c] dark:border-[#51322c] dark:bg-[#2b2b2b]">
+          {list.length === 0 && <li className="p-4 text-sm text-[#4e5e59] dark:text-[#965d52]">Nenhuma bebida encontrada.</li>}
+          {list.map((f) => (
+            <li key={f.id}>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left font-sans text-sm text-ink dark:text-[#F5F1E8]"
+                onClick={() => {
+                  onPick(f);
+                  onOpenChange(false);
+                  setQ("");
+                }}
+              >
+                <span>{f.name}</span>
+                <span className="text-[#F25830] dark:text-[#337d68]">{fmt(Number(f.kcal), 0)} kcal/100ml</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; date: string; logs: MealLog[] }) {
+  const refresh = useRefresh(patientId, date);
+  const qc = useQueryClient();
+  const drinkLogs = logs.filter((log) => log.source === OTHER_DRINK_SOURCE);
+  const [draftFoodId, setDraftFoodId] = useState("");
+  const [draftMl, setDraftMl] = useState("");
+  const [rowMl, setRowMl] = useState<Record<string, string>>({});
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const { data: foods = [] } = useQuery({
+    queryKey: ["beverage-foods"],
+    queryFn: async () => (await fetchAllFoods()) as DrinkFood[],
+    staleTime: 10 * 60_000,
+  });
+  const beverages = useMemo(
+    () => foods.filter((f) => isBeverageFoodName(f.name) && !isPlainWaterName(f.name)).sort((a, b) => a.name.localeCompare(b.name)),
+    [foods],
+  );
+  const foodsById = useMemo(() => new Map(beverages.map((f) => [f.id, f])), [beverages]);
+
+  const { data: favoriteIds = [] } = useQuery({
+    queryKey: ["food-favorites", patientId],
+    queryFn: async () => {
+      const { data, error } = await db.from("food_favorites").select("food_id").eq("patient_id", patientId);
+      if (error) throw error;
+      return (data ?? []).map((row: { food_id: string }) => row.food_id);
+    },
+  });
+  const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+
+  const rows = useMemo(() => {
+    const byFood = new Map<string, { foodId: string; name: string; ml: number; kcal: number; favorite: boolean; logId?: string }>();
+    for (const log of drinkLogs) {
+      const item = log.items[0];
+      const foodId = item?.food_id;
+      if (!foodId) continue;
+      byFood.set(foodId, {
+        foodId,
+        name: log.meal_name,
+        ml: Number(item.grams) || 0,
+        kcal: Number(log.kcal) || 0,
+        favorite: favoriteSet.has(foodId),
+        logId: log.id,
+      });
+    }
+    for (const foodId of favoriteIds) {
+      if (!foodsById.has(foodId) || byFood.has(foodId)) continue;
+      const food = foodsById.get(foodId)!;
+      byFood.set(foodId, { foodId, name: food.name, ml: 0, kcal: 0, favorite: true });
+    }
+    return [...byFood.values()].sort((a, b) => {
+      if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
+      if (a.favorite && b.favorite) return a.name.localeCompare(b.name);
+      return (a.logId ?? "").localeCompare(b.logId ?? "");
+    });
+  }, [drinkLogs, favoriteIds, favoriteSet, foodsById]);
+
+  const saveDrink = async (food: DrinkFood, ml: number, existingLogId?: string) => {
+    if (ml <= 0) {
+      toast.error("Informe a quantidade em ml");
+      return;
+    }
+    let totalMl = ml;
+    let logId = existingLogId;
+    if (existingLogId) {
+      const current = drinkLogs.find((l) => l.id === existingLogId);
+      const currentMl = Number(current?.items[0]?.grams) || 0;
+      totalMl = currentMl + ml;
+    } else {
+      const existing = drinkLogs.find((l) => l.items[0]?.food_id === food.id);
+      if (existing) {
+        logId = existing.id;
+        totalMl = (Number(existing.items[0]?.grams) || 0) + ml;
+      }
+    }
+    const macros = macrosFor(food, totalMl);
+    const item: LogItem = { food_id: food.id, name: food.name, grams: totalMl, item_type: "food", ...macros };
+    if (logId) {
+      const { error } = await db
+        .from("daily_meal_logs")
+        .update({ meal_name: food.name, items: [item], ...macros })
+        .eq("id", logId);
+      if (error) throw error;
+    } else {
+      const { error } = await db.from("daily_meal_logs").insert({
+        patient_id: patientId,
+        log_date: date,
+        meal_id: null,
+        meal_name: food.name,
+        source: OTHER_DRINK_SOURCE,
+        items: [item],
+        ...macros,
+      });
+      if (error) throw error;
+    }
+    refresh();
+  };
+
+  const toggleFavorite = async (foodId: string) => {
+    const on = favoriteSet.has(foodId);
+    const { error } = on
+      ? await db.from("food_favorites").delete().eq("patient_id", patientId).eq("food_id", foodId)
+      : await db.from("food_favorites").insert({ patient_id: patientId, food_id: foodId });
+    if (error) {
+      toast.error("Não foi possível atualizar favoritos");
+      return;
+    }
+    qc.invalidateQueries({ queryKey: ["food-favorites", patientId] });
+  };
+
+  const submitDraft = async (food?: DrinkFood) => {
+    const picked = food ?? foodsById.get(draftFoodId);
+    if (!picked) {
+      toast.error("Selecione uma bebida");
+      return;
+    }
+    const ml = Math.round(Number(draftMl.replace(",", ".")));
+    try {
+      await saveDrink(picked, ml);
+      setDraftMl("");
+      setDraftFoodId("");
+      toast.success("Bebida registrada");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const submitRow = async (row: (typeof rows)[number]) => {
+    const food = foodsById.get(row.foodId);
+    if (!food) return;
+    const ml = Math.round(Number((rowMl[row.foodId] ?? "").replace(",", ".")));
+    if (ml <= 0) return;
+    try {
+      await saveDrink(food, ml, row.logId);
+      setRowMl((prev) => ({ ...prev, [row.foodId]: "" }));
+      toast.success("Quantidade atualizada");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const selectOptions = useMemo(() => {
+    const fav = beverages.filter((f) => favoriteSet.has(f.id));
+    const rest = beverages.filter((f) => !favoriteSet.has(f.id));
+    return [...fav, ...rest];
+  }, [beverages, favoriteSet]);
+
+  return (
+    <section className="rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-5 dark:border-[#51322c] dark:bg-[#2b2b2b]">
+      <h2 className="font-display text-xl font-medium text-[#191919] dark:text-[#F5F1E8]">Outras bebidas</h2>
+
+      {rows.length > 0 && (
+        <ul className="mt-4 divide-y divide-[#4e5e59] rounded-lg dark:divide-[#51322c] [&>li:first-child]:pt-0 [&>li]:py-3">
+          {rows.map((row) => (
+            <li key={row.foodId} className="flex flex-wrap items-center gap-2 gap-y-2">
+              <span className="min-w-0 flex-1 font-display text-base font-normal text-[#191919] dark:text-[#F5F1E8]">{row.name}</span>
+              <input
+                aria-label={`Adicionar ml de ${row.name}`}
+                inputMode="numeric"
+                placeholder="ml"
+                value={rowMl[row.foodId] ?? ""}
+                onChange={(e) => setRowMl((prev) => ({ ...prev, [row.foodId]: e.target.value.replace(/[^0-9]/g, "") }))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void submitRow(row);
+                }}
+                onBlur={() => {
+                  if ((rowMl[row.foodId] ?? "").trim()) void submitRow(row);
+                }}
+                className={cn(drinkFieldBox(), "w-[4.25rem] text-center text-[#4e5e59] placeholder:text-[#4e5e59]/60 dark:text-[#F5F1E8] dark:placeholder:text-[#F5F1E8]/60")}
+              />
+              <span
+                className={cn(
+                  "font-display text-sm font-normal",
+                  row.ml > 0 ? "text-[#1D473B] dark:text-[#337d68]" : "text-[#1D473B]/60 dark:text-[#337d68]/60",
+                )}
+              >
+                {Math.round(row.ml)}ml ·{" "}
+                <span className="text-[#F25830] dark:text-[#337d68]">{fmt(row.kcal, 0)} kcal</span>
+              </span>
+              <button
+                type="button"
+                aria-label={row.favorite ? "Remover dos favoritos" : "Favoritar bebida"}
+                onClick={() => void toggleFavorite(row.foodId)}
+                className="ml-auto text-[#1D473B] dark:text-[#F25830]"
+              >
+                <Star className={cn("h-6 w-6", row.favorite && "fill-current")} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className={cn("flex flex-wrap items-center gap-2", rows.length ? "mt-4" : "mt-4")}>
+        <Select value={draftFoodId || undefined} onValueChange={setDraftFoodId}>
+          <SelectTrigger
+            className={cn(
+              drinkFieldBox(),
+              "min-w-0 flex-1 text-[#191919]/60 dark:text-[#F5F1E8]/60 [&_svg]:text-[#191919]/60 dark:[&_svg]:text-[#F5F1E8]/60",
+            )}
+          >
+            <SelectValue placeholder="Bebida" />
+          </SelectTrigger>
+          <SelectContent className="max-h-60 border-[#4e5e59] bg-[#fdfbf8] dark:border-[#51322c] dark:bg-[#2b2b2b]">
+            {selectOptions.map((f) => (
+              <SelectItem key={f.id} value={f.id} className="font-sans text-sm">
+                {f.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <input
+          aria-label="Quantidade em ml"
+          inputMode="numeric"
+          placeholder="ml"
+          value={draftMl}
+          onChange={(e) => setDraftMl(e.target.value.replace(/[^0-9]/g, ""))}
+          className={cn(drinkFieldBox(), "w-[4.25rem] text-center text-[#4e5e59] placeholder:text-[#4e5e59]/60 dark:text-[#F5F1E8] dark:placeholder:text-[#F5F1E8]/60")}
+        />
+        <button
+          type="button"
+          className="h-10 shrink-0 rounded-lg bg-[#1D473B] px-4 font-display text-sm font-normal text-[#F5F1E8] dark:bg-[#337d68]"
+          onClick={() => void submitDraft()}
+        >
+          Salvar
+        </button>
+        <button
+          type="button"
+          className="ml-auto h-9 rounded-lg border border-transparent bg-[#fdfbf8] px-2 font-display text-sm font-normal text-[#F25830] dark:bg-[#191919] dark:text-[#F25830]"
+          onClick={() => setSearchOpen(true)}
+        >
+          Buscar bebida
+        </button>
+      </div>
+
+      <OtherDrinksSearchDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        onPick={(food) => {
+          setDraftFoodId(food.id);
+        }}
+      />
+    </section>
+  );
 }
 
 export function HydrationCard({ patientId, date, water, goal }: { patientId: string; date: string; water: number; goal: number }) {
