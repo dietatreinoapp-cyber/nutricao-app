@@ -4,6 +4,7 @@ import {
   diaryMetasCarouselStats,
   estimatedDailyKcal,
   healthStatus,
+  calendarDateInSaoPaulo,
   isMonday,
   trainingWeek,
   weekStart,
@@ -13,6 +14,10 @@ import {
 import { billableMinutes } from "@/lib/diary";
 
 describe("monitoring rules", () => {
+  it("calendarDateInSaoPaulo follows America/Sao_Paulo", () => {
+    const utc = new Date("2026-12-09T02:30:00.000Z"); // 08/12/2026 23:30 em SP
+    expect(calendarDateInSaoPaulo(utc)).toBe("2026-12-08");
+  });
   it("weekStart returns Monday", () => {
     expect(weekStart("2026-11-04")).toBe("2026-11-02");
     expect(weekStart("2026-11-08")).toBe("2026-11-02");

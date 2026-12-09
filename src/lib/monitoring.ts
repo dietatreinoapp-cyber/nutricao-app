@@ -4,6 +4,13 @@ import { addDays, daysBetween } from "@/lib/patient-dashboard";
 export type Health = "verde" | "amarelo" | "vermelho";
 export const HEALTH_LABELS: Record<Health, string> = { verde: "Ativo", amarelo: "Atenção", vermelho: "Risco" };
 
+const SAO_PAULO = "America/Sao_Paulo";
+
+/** Calendar date (YYYY-MM-DD) in America/Sao_Paulo — same rule as defer_weekly_checkin in the DB. */
+export function calendarDateInSaoPaulo(at = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: SAO_PAULO }).format(at);
+}
+
 /** Monday (ISO date) of the week containing `iso`. */
 export function weekStart(iso: string) {
   const [y = 0, m = 1, d = 1] = iso.split("-").map(Number);
