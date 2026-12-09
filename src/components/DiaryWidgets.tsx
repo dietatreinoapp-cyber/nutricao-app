@@ -138,11 +138,11 @@ function MetasGoalBar({ label, done, goal }: { label: string; done: number; goal
   const pct = goal > 0 ? Math.min(100, (done / goal) * 100) : 0;
   return (
     <div className="min-w-0 self-center">
-      <p className={`truncate font-sans text-[13px] font-normal ${diaryHeroText}`}>{label}</p>
-      <div className={`mt-1.5 h-2.5 rounded-full ${diaryHeroTrack}`}>
-        <div className={`h-2.5 rounded-full transition-all ${diaryHeroFill}`} style={{ width: `${pct}%` }} />
+      <p className={`truncate font-sans text-[15px] font-normal sm:text-base ${diaryHeroText}`}>{label}</p>
+      <div className={`mt-2 h-3 rounded-full ${diaryHeroTrack}`}>
+        <div className={`h-3 rounded-full transition-all ${diaryHeroFill}`} style={{ width: `${pct}%` }} />
       </div>
-      <p className={`mt-1.5 font-display text-sm font-medium tabular-nums ${diaryHeroText}`}>
+      <p className={`mt-2 font-display text-base font-medium tabular-nums sm:text-lg ${diaryHeroText}`}>
         {done} / {goal}
       </p>
     </div>
@@ -154,15 +154,15 @@ function MetasProgressRing({ achieved, total }: { achieved: number; total: numbe
   const r = 52;
   const c = 2 * Math.PI * r;
   return (
-    <div className="relative mx-auto h-36 w-36 shrink-0 sm:h-44 sm:w-44">
+    <div className="relative mx-auto h-40 w-40 shrink-0 sm:h-48 sm:w-48">
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden>
-        <circle cx="60" cy="60" r={r} fill="none" strokeWidth="8" className={diaryHeroTrackStroke} />
+        <circle cx="60" cy="60" r={r} fill="none" strokeWidth="9" className={diaryHeroTrackStroke} />
         <circle
           cx="60"
           cy="60"
           r={r}
           fill="none"
-          strokeWidth="8"
+          strokeWidth="9"
           strokeLinecap="round"
           className={diaryHeroFillStroke}
           strokeDasharray={c}
@@ -171,12 +171,12 @@ function MetasProgressRing({ achieved, total }: { achieved: number; total: numbe
         />
       </svg>
       <div className={`absolute inset-0 flex flex-col items-center justify-center ${diaryHeroText}`}>
-        <p className="whitespace-nowrap font-display text-[26px] font-medium leading-none tabular-nums sm:text-[32px]">
+        <p className="whitespace-nowrap font-display text-[30px] font-medium leading-none tabular-nums sm:text-[36px]">
           {achieved}
-          <span className="mx-1 text-[18px] font-medium opacity-90 sm:text-[22px]">/</span>
+          <span className="mx-1 text-[20px] font-medium opacity-90 sm:text-[26px]">/</span>
           {total}
         </p>
-        <p className="mt-1 font-sans text-[13px] font-normal leading-none">Atingidas</p>
+        <p className="mt-1.5 font-sans text-[15px] font-normal leading-none sm:text-base">Atingidas</p>
       </div>
     </div>
   );
@@ -199,9 +199,9 @@ export function MetasCard({
   workoutGoal: number;
 }) {
   return (
-    <section className={diaryHeroCard} data-tour="metas-hero-card">
-      <h2 className={`font-display text-2xl font-medium leading-none ${diaryHeroText}`}>Metas</h2>
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+    <section className={cn(diaryHeroCard, "p-7 sm:p-8")} data-tour="metas-hero-card">
+      <h2 className={`font-display text-3xl font-medium leading-none sm:text-[2rem] ${diaryHeroText}`}>Metas</h2>
+      <div className="mt-7 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:mt-8 sm:gap-5">
         {dietGoal > 0 ? (
           <MetasGoalBar label="Dieta" done={dietDone} goal={dietGoal} />
         ) : (

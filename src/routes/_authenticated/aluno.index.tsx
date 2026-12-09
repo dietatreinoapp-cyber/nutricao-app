@@ -242,7 +242,7 @@ function Today() {
                     weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
                   }}
                 />
-                {pagination}
+                <div className="origin-center scale-125 pt-1">{pagination}</div>
               </div>
             ),
           },
