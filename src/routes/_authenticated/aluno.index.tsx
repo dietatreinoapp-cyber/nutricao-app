@@ -134,11 +134,14 @@ function Today() {
     setCalOpen(false);
   };
   const patientServiceType = (patient as { service_type?: string | null } | undefined)?.service_type;
+  const hideTreinoFixedPanels =
+    tab === "treino"
+    && (allowsManualWorkouts(patientServiceType) || patientServiceType === "dieta_treino");
   const showFixedDiaryPanels =
     !!patient
     && tab !== "macros"
     && tab !== "agua"
-    && !(tab === "treino" && allowsManualWorkouts(patientServiceType));
+    && !hideTreinoFixedPanels;
 
   return (
     <div className="space-y-6">
