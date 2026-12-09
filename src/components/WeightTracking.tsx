@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -181,7 +182,7 @@ export function WeightEntry({ patient, date: dateProp, trainer = false }: { pati
   );
 }
 
-export function WeightChart({ patient }: { patient: P }) {
+export function WeightChart({ patient, diary }: { patient: P; diary?: boolean }) {
   const { data: goal } = useGoal(patient.id);
   const { data: logs = [] } = useLogs(patient.id);
   const weekly = goal?.weight_goal_weekly_kg;
@@ -207,22 +208,48 @@ export function WeightChart({ patient }: { patient: P }) {
     }
   }
   const data = [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v);
+  const axisText = diary
+    ? { fill: "var(--wc-text)", fontSize: 12, fontFamily: "Work Sans, sans-serif" }
+    : undefined;
   return (
-    <section className="rounded-lg border p-4 space-y-3">
-      <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Scale className="h-5 w-5 text-primary" />Progressão do peso</h2>
+    <section
+      className={cn(
+        "space-y-3",
+        diary
+          ? "mt-6 rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-5 [--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#F25830] [--wc-grid:rgba(78,94,89,0.6)] [--wc-text:#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#F5F1E8] dark:[--wc-grid:rgba(81,50,44,0.6)] dark:[--wc-text:#F25830]"
+          : "rounded-lg border p-4",
+      )}
+    >
+      <h2
+        className={cn(
+          "flex items-center gap-2 font-display font-semibold",
+          diary ? "text-xl font-medium text-[#191919] dark:text-[#F5F1E8]" : "text-lg",
+        )}
+      >
+        {!diary && <Scale className="h-5 w-5 text-primary" />}
+        Progressão do peso
+      </h2>
       {data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum registro de peso ainda.</p>
+        <p className={cn("text-sm", diary ? "text-[#4e5e59] dark:text-[#965d52]" : "text-muted-foreground")}>
+          Nenhum registro de peso ainda.
+        </p>
       ) : (
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="data" fontSize={12} />
-              <YAxis domain={["auto", "auto"]} fontSize={12} />
+              <CartesianGrid
+                strokeDasharray={diary ? undefined : "3 3"}
+                stroke={diary ? "var(--wc-grid)" : "hsl(var(--border))"}
+                strokeLinecap={diary ? "round" : undefined}
+              />
+              <XAxis dataKey="data" fontSize={12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} tickLine={diary ? { stroke: "var(--wc-axis)" } : undefined} />
+              <YAxis domain={["auto", "auto"]} fontSize={12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} width={diary ? 48 : undefined} />
               <Tooltip contentStyle={{ background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)" }} labelStyle={{ color: "var(--popover-foreground)" }} />
               <Legend />
-              <Line type="monotone" dataKey="Peso" stroke="var(--primary)" strokeWidth={2} connectNulls />
-              {weekly != null && <Line type="monotone" dataKey="Meta" stroke="var(--accent)" strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls />}
+              <Line type="monotone" dataKey="Peso" stroke={diary ? "var(--wc-bar)" : "var(--primary)"} strokeWidth={2} connectNulls />
+              {weekly != null && (
+                <Line type="monotone" dataKey="Meta" stroke={diary ? "var(--wc-goal)" : "var(--accent)"} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls />
+              )}
             </LineChart>
           </ResponsiveContainer>
         </div>

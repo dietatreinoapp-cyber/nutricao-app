@@ -231,7 +231,6 @@ function Today() {
                 />
                 <WeightGoal patient={patient} canEdit={false} />
                 {pagination}
-                <WeightChart patient={patient} />
               </div>
             ),
           },
@@ -261,6 +260,7 @@ function Today() {
           />
         </div>
       )}
+      {(tab === "peso" || tab === "metas") && patient && <WeightChart patient={patient} diary />}
       {tab === "agua" && patient && <WaterHistoryChart patientId={patient.id} goal={waterGoalMl((patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml, day?.journal?.water_goal_ml)} />}
       {tab === "agua" && patient && <div className="-mt-2 flex justify-end"><WaterQuickAmountEditor /></div>}
       {tab === "macros" && <div className="space-y-4">
