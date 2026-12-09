@@ -92,8 +92,13 @@ function Today() {
   const [mealAccordion, setMealAccordion] = useState<string | undefined>(undefined);
   const { tourActive } = usePatientTour();
   const prepareTourStep = useCallback((step: SpotlightStep) => {
+    if (step.openMeal) {
+      setTab("macros");
+      setMealAccordion("0");
+      return;
+    }
+    setMealAccordion(undefined);
     if (step.tab) setTab(step.tab);
-    setMealAccordion(step.openMeal ? "0" : undefined);
   }, []);
   usePatientTourPrepareStep(prepareTourStep);
   const diet = diets[sel] ?? diets[0] ?? null;
