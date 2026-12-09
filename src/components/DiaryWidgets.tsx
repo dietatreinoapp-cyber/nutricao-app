@@ -36,15 +36,9 @@ import { latestValidWeight, WeightChart } from "@/components/WeightTracking";
 import { WorkoutProgress } from "@/components/WorkoutProgress";
 import { RichTextView } from "@/components/RichText";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import {
-  DiaryDietProgressCharts,
-  KcalIntakeChart,
-  MacroEvolutionChart,
-  ProgressPeriodPills,
-  useProgressHistoryData,
-  WorkoutBurnChart,
-  type ProgressMacroKey,
-} from "@/components/ProgressHistory";
+import { DiaryDietProgressCharts, useProgressHistoryData, type ProgressHistoryRow, type ProgressMacroKey } from "@/components/ProgressHistory";
+import { DiaryBalanceProgressChart } from "@/components/DiaryProgressCharts";
+import type { DiaryProgressInput } from "@/lib/diary-progress-charts";
 import { cardioPace } from "@/lib/workout-report";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 import { cn } from "@/lib/utils";
@@ -632,6 +626,27 @@ const PESO_NUTRITION_BALANCE_OPTIONS = [
 ] as const;
 type PesoNutritionBalanceKey = (typeof PESO_NUTRITION_BALANCE_OPTIONS)[number]["key"];
 
+function diaryNutritionPoints(
+  rows: ProgressHistoryRow[],
+  valueKey: "kcal" | "burned" | ProgressMacroKey,
+  metaKey?: "meta" | "carbsMeta" | "proteinMeta" | "fatMeta",
+): DiaryProgressInput[] {
+  return rows.map((row) => ({
+    date: row.date,
+    value: valueKey === "kcal" ? row.kcal ?? row.kcalEst ?? null : valueKey === "burned" ? row.burned || null : row[valueKey] || null,
+    meta: metaKey ? row[metaKey] ?? null : null,
+  })).filter((p) => p.value != null || p.meta != null);
+}
+
+const MACRO_BALANCE: Record<
+  "carboidratos" | "proteinas" | "gorduras",
+  { macro: ProgressMacroKey; meta: "carbsMeta" | "proteinMeta" | "fatMeta"; title: string; label: string }
+> = {
+  carboidratos: { macro: "carbs", meta: "carbsMeta", title: "Evolução de carboidratos", label: "Carboidratos (g)" },
+  proteinas: { macro: "protein", meta: "proteinMeta", title: "Evolução de proteínas", label: "Proteínas (g)" },
+  gorduras: { macro: "fat", meta: "fatMeta", title: "Evolução de gorduras", label: "Gorduras (g)" },
+};
+
 function DiaryPesoNutritionBalanceCharts({
   patientId,
   patient,
@@ -641,42 +656,49 @@ function DiaryPesoNutritionBalanceCharts({
   patient: { id: string; weight_kg: number | null };
   balance: PesoNutritionBalanceKey;
 }) {
-  const [days, setDays] = useState(30);
-  const { data, isLoading } = useProgressHistoryData(patientId, days);
+  const { data, isLoading } = useProgressHistoryData(patientId, 0);
   const rows = data?.rows ?? [];
-  const ranges = data?.ranges ?? [];
-  const macroByBalance: Record<Exclude<PesoNutritionBalanceKey, "peso" | "calorias">, ProgressMacroKey> = {
-    carboidratos: "carbs",
-    proteinas: "protein",
-    gorduras: "fat",
-  };
 
   if (balance === "peso") {
-    return <WeightChart patient={patient} diary inSlide />;
+    return <WeightChart patient={patient} diary inSlide diaryBalanceProgress />;
   }
 
   if (isLoading) {
     return <div className="min-h-[8rem] animate-pulse rounded-lg bg-muted/30" aria-busy="true" aria-label="Carregando gráfico" />;
   }
 
-  return (
-    <div className="space-y-4">
-      <ProgressPeriodPills days={days} onChange={setDays} variant="diary" />
-      {balance === "calorias" && (
-        <>
-          <KcalIntakeChart rows={rows} ranges={ranges} variant="diary" />
-          <WorkoutBurnChart rows={rows} variant="diary" />
-        </>
-      )}
-      {balance in macroByBalance && (
-        <MacroEvolutionChart
-          rows={rows}
-          macro={macroByBalance[balance as keyof typeof macroByBalance]}
-          variant="diary"
+  if (balance === "calorias") {
+    return (
+      <div className="space-y-4">
+        <DiaryBalanceProgressChart
+          title="Ingestão calórica"
+          seriesLabel="Calorias (kcal)"
+          points={diaryNutritionPoints(rows, "kcal", "meta")}
+          mode="sum"
         />
-      )}
-    </div>
-  );
+        <DiaryBalanceProgressChart
+          title="Gasto calórico nos treinos"
+          seriesLabel="Calorias (kcal)"
+          points={diaryNutritionPoints(rows, "burned")}
+          mode="sum"
+        />
+      </div>
+    );
+  }
+
+  if (balance in MACRO_BALANCE) {
+    const spec = MACRO_BALANCE[balance as keyof typeof MACRO_BALANCE];
+    return (
+      <DiaryBalanceProgressChart
+        title={spec.title}
+        seriesLabel={spec.label}
+        points={diaryNutritionPoints(rows, spec.macro, spec.meta)}
+        mode="sum"
+      />
+    );
+  }
+
+  return null;
 }
 
 export function DiaryPesoProgressaoCard({
