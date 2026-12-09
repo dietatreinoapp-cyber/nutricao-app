@@ -242,8 +242,6 @@ function Today() {
                     weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
                   }}
                 />
-                <WeightGoal patient={patient} canEdit={false} diary />
-                <WeightChart patient={patient} diary inSlide />
                 {pagination}
               </div>
             ),
@@ -254,6 +252,12 @@ function Today() {
       {showFixedDiaryPanels && (
         <div className="space-y-3">
           <DiaryWeightCard patientId={patient.id} />
+          {(tab === "peso" || tab === "metas") && (
+            <div className="space-y-3">
+              <WeightGoal patient={patient} canEdit={false} diary afterWeightCard />
+              <WeightChart patient={patient} diary inSlide />
+            </div>
+          )}
           <DiaryStudentPanels
             patientId={patient.id}
             date={iso}
