@@ -99,7 +99,7 @@ export function DiaryHistoryCalendar({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-10 w-10 shrink-0 rounded-full border border-hero-foreground/25 bg-hero-foreground/10 text-hero-foreground hover:bg-accent hover:text-primary-foreground"
+            className="h-10 w-10 shrink-0 rounded-full border-0 bg-transparent text-hero-foreground shadow-none hover:bg-transparent hover:text-hero-foreground/75"
             aria-label="Ir para o mês anterior"
             onClick={() => shiftMonth(-1)}
           >
@@ -110,7 +110,7 @@ export function DiaryHistoryCalendar({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-10 w-10 shrink-0 rounded-full border border-hero-foreground/25 bg-hero-foreground/10 text-hero-foreground hover:bg-accent hover:text-primary-foreground"
+            className="h-10 w-10 shrink-0 rounded-full border-0 bg-transparent text-hero-foreground shadow-none hover:bg-transparent hover:text-hero-foreground/75"
             aria-label="Ir para o próximo mês"
             onClick={() => shiftMonth(1)}
           >
