@@ -33,9 +33,10 @@ function useGoal(id: string) {
   });
 }
 
-export function WeightGoal({ patient, canEdit }: { patient: P; canEdit: boolean }) {
+export function WeightGoal({ patient, canEdit, diary }: { patient: P; canEdit: boolean; diary?: boolean }) {
   const qc = useQueryClient();
   const { data: goal } = useGoal(patient.id);
+  const { data: logs = [] } = useLogs(patient.id, !!diary);
   const [form, setForm] = useState<{ weekly: string; start: string; date: string; end: string; target: string } | null>(null);
   const f = form ?? {
     weekly: goal?.weight_goal_weekly_kg?.toString() ?? "",
@@ -73,6 +74,50 @@ export function WeightGoal({ patient, canEdit }: { patient: P; canEdit: boolean 
   const totalWeeks = s && e ? weeksBetween(s, e) : null;
   const elapsed = s && totalWeeks ? Math.min(Math.max(weeksBetween(s, today()) / totalWeeks, 0), 1) : null;
   const remainingDays = e ? Math.ceil(weeksBetween(today(), e) * 7) : null;
+  const targetKg = goal?.weight_goal_target_kg != null ? Number(goal.weight_goal_target_kg) : null;
+  if (diary) {
+    const latest = logs.length ? logs[logs.length - 1]! : null;
+    const currentKg = latest ? Number(latest.weight_kg) : patient.weight_kg;
+    return (
+      <section
+        className="min-w-0 rounded-2xl border border-[#4e5e59] bg-[#fdfbf8] p-4 dark:border-[#51322c] dark:bg-[#2b2b2b]"
+        data-tour="peso-goal-card"
+      >
+        <div className="flex min-w-0 items-start justify-between gap-3">
+          <p className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="font-display text-sm font-normal text-ink dark:text-[#F5F1E8]">Peso</span>
+            {currentKg != null && currentKg > 0 ? (
+              <>
+                <span className="font-display text-base font-medium tabular-nums text-ink dark:text-[#F5F1E8]">{fmt(currentKg)} kg</span>
+                {latest && (
+                  <span className="font-sans text-xs font-normal text-[#4e5e59] dark:text-[#965d52]">({br(latest.logged_on)})</span>
+                )}
+              </>
+            ) : (
+              <span className="font-display text-base font-medium tabular-nums text-ink dark:text-[#F5F1E8]">—</span>
+            )}
+          </p>
+          {targetKg != null && (
+            <div className="shrink-0 text-right">
+              <p className="font-sans text-xs font-normal tabular-nums text-[#4e5e59] dark:text-[#965d52]">
+                Meta: <span className="font-semibold text-ink dark:text-[#F5F1E8]">{fmt(targetKg)} kg</span>
+              </p>
+              {elapsed != null && (
+                <div className="ml-auto mt-1 w-[5.5rem] overflow-hidden rounded-full bg-[#e6e3d6] dark:bg-[#3a3a3a]">
+                  <div className="h-1.5 rounded-full bg-[#1D473B] dark:bg-[#337d68]" style={{ width: `${elapsed * 100}%` }} />
+                </div>
+              )}
+              {remainingDays != null && (
+                <p className="mt-0.5 font-sans text-[10px] font-normal leading-tight text-[#4e5e59] dark:text-[#965d52]">
+                  {remainingDays > 0 ? `Faltam ${remainingDays} dias` : "Período encerrado"}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="rounded-lg border p-4 space-y-3">
       <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Target className="h-5 w-5 text-primary" />Meta de peso</h2>
@@ -117,8 +162,9 @@ export function WeightGoal({ patient, canEdit }: { patient: P; canEdit: boolean 
   );
 }
 
-function useLogs(id: string) {
+function useLogs(id: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["weight-logs", id],
     queryFn: async (): Promise<Log[]> => {
       const { data, error } = await db.from("weight_logs").select("id, logged_on, weight_kg").eq("patient_id", id).order("logged_on");
