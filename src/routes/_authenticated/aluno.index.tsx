@@ -145,7 +145,7 @@ function Today() {
         </Popover>
         <div className="mt-4 flex items-center justify-between gap-4">
           <h1 className="min-w-0 font-display text-4xl font-medium text-ink">{relativeDayLabel(offset, date)}</h1>
-          <div className="-space-x-1 flex shrink-0 items-center text-brand-ink">
+          <div className="-space-x-1 flex shrink-0 items-center text-brand-ink opacity-60">
             <button
               type="button"
               className="inline-flex items-center justify-center bg-transparent p-0.5"
