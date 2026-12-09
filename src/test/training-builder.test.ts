@@ -49,7 +49,7 @@ describe("Professional training prescriptions", () => {
     expect(isProfessionalTrainingRole([])).toBe(false);
   });
 });
-import { toTrainingAppSheet, trainingDraftProblems } from "@/lib/training-builder";
+import { toTrainingAppSheet, trainingDraftProblems, trainingGuidelineBulletItems } from "@/lib/training-builder";
 describe("Publishing to the training app", () => {
   const draft = () => {
     const d = emptyTrainingDraft();
@@ -63,6 +63,14 @@ describe("Publishing to the training app", () => {
     expect(trainingDraftProblems(empty, "a@b.com")).toContain("Treino A não tem exercícios.");
     expect(trainingDraftProblems(draft(), "a@b.com")).toEqual([]);
   });
+  it("flattens training guidelines into bullet lines", () => {
+    const items = trainingGuidelineBulletItems([
+      ["Aquecimento", "- 5 min esteira\n- Mobilidade"],
+      ["Cardio", "Finalizar com 10 min."],
+    ]);
+    expect(items).toEqual(["5 min esteira", "Mobilidade", "Finalizar com 10 min."]);
+  });
+
   it("keeps rep ranges and per-set targets in the native format", () => {
     const sheet = toTrainingAppSheet(draft(), " A@B.com ", true);
     const [supino, remada] = sheet.plan[0]!.exercises;

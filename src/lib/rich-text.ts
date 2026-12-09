@@ -46,3 +46,45 @@ export function wrapSelection(value: string, s: number, e: number, mark: "**" | 
   const sel = value.slice(s, e) || "texto";
   return { text: value.slice(0, s) + mark + sel + mark + value.slice(e), start: s + mark.length, end: s + mark.length + sel.length };
 }
+
+export function plainRichText(text: string): string {
+  return splitMarks(text)
+    .map((part) => part.text)
+    .join("");
+}
+
+/** Each list line or paragraph becomes one bullet item (markup stripped). */
+export function richTextGuidelineItems(src: string): string[] {
+  const items: string[] = [];
+  for (const block of parseRich(src)) {
+    if (block.type === "ul" || block.type === "ol") {
+      for (const line of block.items) {
+        const plain = plainRichText(line).trim();
+        if (plain) items.push(plain);
+      }
+    } else if (block.type === "check") {
+      for (const line of block.items) {
+        const plain = plainRichText(line.text).trim();
+        if (plain) items.push(plain);
+      }
+    } else if (block.type === "p") {
+      const plain = plainRichText(block.text).trim();
+      if (plain) items.push(plain);
+    }
+  }
+  return items;
+}
+
+export function dietGuidelineItemsFromFields(
+  diet: Record<string, string | null | undefined> | null | undefined,
+  fieldKeys: readonly string[],
+): string[] {
+  if (!diet) return [];
+  const out: string[] = [];
+  for (const key of fieldKeys) {
+    const raw = diet[key];
+    if (!raw?.trim()) continue;
+    out.push(...richTextGuidelineItems(raw));
+  }
+  return out;
+}

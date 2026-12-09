@@ -40,6 +40,8 @@ import { DiaryDietProgressCharts } from "@/components/ProgressHistory";
 import { cardioPace } from "@/lib/workout-report";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 import { cn } from "@/lib/utils";
+import { dietGuidelineItemsFromFields } from "@/lib/rich-text";
+import { getPatientTrainingGuidelineItems } from "@/lib/training-builder.functions";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -524,9 +526,19 @@ function DiaryMetasPanel({
   );
 }
 
-function DiaryCollapsiblePanel({ title, panelId, children }: { title: string; panelId: string; children: ReactNode }) {
+function DiaryCollapsiblePanel({
+  title,
+  panelId,
+  children,
+  defaultOpen,
+}: {
+  title: string;
+  panelId: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
   return (
-    <Accordion type="single" collapsible className={cn(diaryWeightCard, "!py-0")}>
+    <Accordion type="single" collapsible defaultValue={defaultOpen ? panelId : undefined} className={cn(diaryWeightCard, "!py-0")}>
       <AccordionItem value={panelId} className="border-0">
         <AccordionTrigger className={cn("py-2.5 font-normal hover:no-underline", diaryPanelChevron)}>
           <span className={diaryPanelTitle}>{title}</span>
@@ -537,6 +549,66 @@ function DiaryCollapsiblePanel({ title, panelId, children }: { title: string; pa
         </AccordionContent>
       </AccordionItem>
     </Accordion>
+  );
+}
+
+const diaryGuidelineFieldKeys = diaryGuidelineKeys.map(([key]) => key);
+
+function diaryGuidelinePill(active: boolean) {
+  return cn("h-10 flex-1 rounded-full font-sans text-sm font-normal transition-colors", active ? diaryPillActive : diaryPillIdle);
+}
+
+export function DiaryPesoDiretrizesCard({ diet }: { diet: DiaryDietGuidelines }) {
+  const [mode, setMode] = useState<"dieta" | "treino">("dieta");
+  const fetchTreino = useServerFn(getPatientTrainingGuidelineItems);
+  const { data: treinoData, isLoading: treinoLoading, isFetching: treinoFetching } = useQuery({
+    queryKey: ["peso-diretrizes-treino"],
+    queryFn: () => fetchTreino(),
+    staleTime: 10 * 60_000,
+  });
+  const dietItems = useMemo(
+    () => dietGuidelineItemsFromFields(diet, diaryGuidelineFieldKeys),
+    [diet],
+  );
+  const treinoItems = treinoData?.items ?? [];
+  const items = mode === "dieta" ? dietItems : treinoItems;
+  const treinoBusy = mode === "treino" && (treinoLoading || treinoFetching) && !treinoData;
+
+  return (
+    <DiaryCollapsiblePanel title="Diretrizes" panelId="peso-diretrizes" defaultOpen>
+      <div className="space-y-3">
+        <div className="flex gap-2">
+          <button type="button" className={diaryGuidelinePill(mode === "dieta")} onClick={() => setMode("dieta")}>
+            Dieta
+          </button>
+          <button type="button" className={diaryGuidelinePill(mode === "treino")} onClick={() => setMode("treino")}>
+            Treino
+          </button>
+        </div>
+        {treinoBusy ? (
+          <p className={cn("font-sans text-sm", diaryWeightMuted)} aria-busy="true">
+            Carregando diretrizes de treino…
+          </p>
+        ) : !diet && mode === "dieta" ? (
+          <p className={cn("font-sans text-sm", diaryWeightMuted)}>Nenhum plano ativo para este dia.</p>
+        ) : items.length ? (
+          <ul className="space-y-3">
+            {items.map((text, index) => (
+              <li key={`${index}-${text.slice(0, 40)}`} className="flex gap-3">
+                <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#1D473B] dark:bg-[#F25830]" aria-hidden />
+                <span className="font-sans text-sm font-normal text-ink dark:text-[#F5F1E8]">{text}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={cn("font-sans text-sm", diaryWeightMuted)}>
+            {mode === "dieta"
+              ? "Seu nutricionista ainda não publicou diretrizes para este plano."
+              : "Seu treinador ainda não publicou diretrizes de treino."}
+          </p>
+        )}
+      </div>
+    </DiaryCollapsiblePanel>
   );
 }
 
