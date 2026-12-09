@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { TRAINING_DIARY_URL, resolveNutritionAppOrigin } from "@/lib/partner-apps";
 import { createTrainingLoginToken } from "@/lib/training-sso.functions";
 import { watchTrainingResume } from "@/lib/training-resume";
+import { resetIosInputZoom } from "@/lib/ios-input-zoom";
 import { originFromPartnerUrl, watchTrainingEmbedChrome } from "@/lib/training-embed-chrome";
 import { isNonCurrentDiaryDate } from "@/lib/diary";
 import { cn } from "@/lib/utils";
@@ -82,7 +83,12 @@ export function TrainingSheetEmbed({ openRequest = 0, selectedDate, placement = 
       setWorkoutActive(false);
       return;
     }
-    return watchTrainingEmbedChrome({ window, allowedTrainingOrigin: trainingOrigin, onActiveChange: setWorkoutActive });
+    return watchTrainingEmbedChrome({
+      window,
+      allowedTrainingOrigin: trainingOrigin,
+      onActiveChange: setWorkoutActive,
+      onResetInputZoom: resetIosInputZoom,
+    });
   }, [src, setWorkoutActive, trainingOrigin]);
   useEffect(() => {
     if (!src) return;

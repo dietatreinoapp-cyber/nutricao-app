@@ -2,10 +2,13 @@
 
 export const TRAINING_EMBED_CHROME_SOURCE = "ccg-training-embed-chrome" as const;
 
-export type TrainingEmbedChromeMessage = {
-  source: typeof TRAINING_EMBED_CHROME_SOURCE;
-  workoutActive: boolean;
-};
+export type TrainingEmbedChromeMessage =
+  | { source: typeof TRAINING_EMBED_CHROME_SOURCE; workoutActive: boolean }
+  | { source: typeof TRAINING_EMBED_CHROME_SOURCE; resetInputZoom: true };
+
+export type ParsedTrainingEmbedChromeMessage =
+  | { kind: "workoutActive"; workoutActive: boolean }
+  | { kind: "resetInputZoom" };
 
 export function originFromPartnerUrl(url: string): string {
   try {
@@ -19,29 +22,32 @@ export function parseTrainingEmbedChromeMessage(
   data: unknown,
   eventOrigin: string,
   allowedTrainingOrigin: string,
-): boolean | null {
+): ParsedTrainingEmbedChromeMessage | null {
   if (!allowedTrainingOrigin || eventOrigin !== allowedTrainingOrigin) return null;
-  if (
-    typeof data !== "object" ||
-    data === null ||
-    (data as TrainingEmbedChromeMessage).source !== TRAINING_EMBED_CHROME_SOURCE ||
-    typeof (data as TrainingEmbedChromeMessage).workoutActive !== "boolean"
-  ) {
-    return null;
+  if (typeof data !== "object" || data === null) return null;
+  const message = data as TrainingEmbedChromeMessage;
+  if (message.source !== TRAINING_EMBED_CHROME_SOURCE) return null;
+  if ("resetInputZoom" in message && message.resetInputZoom === true) {
+    return { kind: "resetInputZoom" };
   }
-  return (data as TrainingEmbedChromeMessage).workoutActive;
+  if (typeof message.workoutActive === "boolean") {
+    return { kind: "workoutActive", workoutActive: message.workoutActive };
+  }
+  return null;
 }
 
 export function watchTrainingEmbedChrome(options: {
   window: Pick<Window, "addEventListener" | "removeEventListener">;
   allowedTrainingOrigin: string;
   onActiveChange: (workoutActive: boolean) => void;
+  onResetInputZoom?: () => void;
 }) {
-  const { window, allowedTrainingOrigin, onActiveChange } = options;
+  const { window, allowedTrainingOrigin, onActiveChange, onResetInputZoom } = options;
   const onMessage = (event: MessageEvent) => {
-    const active = parseTrainingEmbedChromeMessage(event.data, event.origin, allowedTrainingOrigin);
-    if (active === null) return;
-    onActiveChange(active);
+    const parsed = parseTrainingEmbedChromeMessage(event.data, event.origin, allowedTrainingOrigin);
+    if (!parsed) return;
+    if (parsed.kind === "workoutActive") onActiveChange(parsed.workoutActive);
+    else onResetInputZoom?.();
   };
   window.addEventListener("message", onMessage);
   return () => {
