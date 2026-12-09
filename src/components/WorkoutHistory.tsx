@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { ACTIVITIES_MET, importedWorkoutMet, toISODate } from "@/lib/diary";
+import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
+import { resetIosInputZoom } from "@/lib/ios-input-zoom";
 import {
   cardioPace,
   editedWorkoutKcal,
@@ -109,7 +111,7 @@ function ActivitySelect({
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="h-10 w-full rounded-md border border-input bg-background px-3 font-sans text-sm text-foreground"
+      className="h-10 w-full rounded-md border border-input bg-background px-3 font-sans text-base text-foreground md:text-sm"
     >
       {all.map((item) => (
         <option key={item} value={item}>
@@ -160,6 +162,11 @@ function WorkoutEditor({
     })),
   );
   const [busy, setBusy] = useState(false);
+  const viewportStyle = useKeyboardViewport(true);
+  const clearInputZoom = () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    resetIosInputZoom();
+  };
 
   const updateCardio = (index: number, patch: Partial<CardioDraft>) => {
     setCardios((current) =>
@@ -321,6 +328,7 @@ function WorkoutEditor({
         }
       }
       toast.success("Treino atualizado.");
+      clearInputZoom();
       onSaved(logDate);
     } catch {
       toast.error("Não foi possível salvar todas as alterações. Tente novamente.");
@@ -331,6 +339,7 @@ function WorkoutEditor({
 
   return (
     <DialogContent
+      style={viewportStyle}
       className="flex max-h-[90dvh] max-w-2xl flex-col gap-4 overflow-hidden bg-card text-ink sm:rounded-2xl"
       onOpenAutoFocus={(event) => event.preventDefault()}
     >
@@ -533,7 +542,7 @@ function WorkoutEditor({
           <Textarea
             maxLength={1000}
             aria-label="Observações gerais do treino"
-            className="mt-1 min-h-24"
+            className="mt-1 min-h-24 text-base md:text-sm"
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder="Como você se sentiu, ajustes ou orientações"
@@ -548,7 +557,15 @@ function WorkoutEditor({
             <Check />
             {busy ? "Salvando…" : "Salvar alterações"}
           </Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              clearInputZoom();
+              onCancel();
+            }}
+          >
             Cancelar
           </Button>
         </div>
@@ -705,7 +722,10 @@ export function WorkoutDayCard({
       <Dialog
         open={Boolean(editing)}
         onOpenChange={(open) => {
-          if (!open) setEditingKey(null);
+          if (!open) {
+            resetIosInputZoom();
+            setEditingKey(null);
+          }
         }}
       >
         {editing && (
@@ -890,7 +910,10 @@ export function WorkoutSheet({
       <Dialog
         open={Boolean(editing)}
         onOpenChange={(open) => {
-          if (!open) setEditingKey(null);
+          if (!open) {
+            resetIosInputZoom();
+            setEditingKey(null);
+          }
         }}
       >
         {editing && (
