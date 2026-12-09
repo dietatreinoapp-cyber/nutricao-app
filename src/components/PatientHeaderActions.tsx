@@ -20,6 +20,7 @@ const iconBtn = "rounded-full p-2 text-brand-ink transition hover:bg-chip-active
 export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
   const { tourActive } = usePatientTour();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -71,7 +72,13 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
           </li>)}</ul>}
         </PopoverContent>
       </Popover>
-      <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
+      <Sheet
+        open={settingsOpen}
+        onOpenChange={(next) => {
+          if (!next && pushBusy) return;
+          setSettingsOpen(next);
+        }}
+      >
         <SheetTrigger asChild>
           <button type="button" aria-label="Configurações" className={iconBtn}><Settings className="h-6 w-6" strokeWidth={1.6} /></button>
         </SheetTrigger>
@@ -79,10 +86,13 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
           side="right"
           className="w-80 overflow-y-auto"
           onInteractOutside={(e) => {
-            if (tourActive) e.preventDefault();
+            if (tourActive || pushBusy) e.preventDefault();
           }}
           onPointerDownOutside={(e) => {
-            if (tourActive) e.preventDefault();
+            if (tourActive || pushBusy) e.preventDefault();
+          }}
+          onFocusOutside={(e) => {
+            if (tourActive || pushBusy) e.preventDefault();
           }}
         >
           <SheetHeader><SheetTitle className="font-display">Configurações</SheetTitle></SheetHeader>
@@ -92,7 +102,7 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
             </Section>
             <Section icon={SlidersHorizontal} title="Preferências">
               <div className="flex items-center justify-between"><span>Aparência (claro/escuro)</span><ThemeToggle /></div>
-              <PushToggle />
+              <PushToggle onBusyChange={setPushBusy} />
             </Section>
             <Section icon={Link2} title="Vincular dados">
               <p className="text-muted-foreground">Integrações com relógios e apps de treino: em breve.</p>
