@@ -24,7 +24,6 @@ import { SubstituteDialog } from "@/components/SubstituteDialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { supabase } from "@/integrations/supabase/client";
 import { WeightChart, WeightGoal } from "@/components/WeightTracking";
-import { WaterGoal } from "@/components/WaterGoal";
 import { DiaryHistoryCalendar } from "@/components/DiaryHistoryCalendar";
 import { DiaryStudentPanels, DiaryWeightCard, ExtraMealLogs, FullDietToggle, HydrationCard, MealCheckIn, SummaryPanel, WaterQuickAmountEditor, WeeklyMetasCard, WorkoutSection, useDayLogs } from "@/components/DiaryWidgets";
 import { dailyBaseGoal, diaryTargets, dayMonthLabel, relativeDayLabel, toISODate, waterGoalMl } from "@/lib/diary";
@@ -191,7 +190,7 @@ function Today() {
         slides={[
         { key: "macros", icon: dietaIcon.url, label: "Calorias e macros", content: <SummaryPanel consumed={consumed} burned={burned} target={diaryTargets(diet, meals.length ? planTotals : { carbs: Number(diet?.target_carbs ?? 0), protein: Number(diet?.target_protein ?? 0), fat: Number(diet?.target_fat ?? 0), fiber: Number(diet?.target_fiber ?? 0) })} /> },
         ...(patient ? [
-          { key: "agua", icon: aguaIcon.url, label: "Água", content: <><div data-tour="agua-card"><HydrationCard patientId={patient.id} date={iso} water={day?.journal?.water_ml ?? 0} goal={waterGoalMl((patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml, day?.journal?.water_goal_ml)} /></div><div className="mt-4"><WaterGoal patientId={patient.id} canEdit={false} /></div></> },
+          { key: "agua", icon: aguaIcon.url, label: "Água", content: <div data-tour="agua-card"><HydrationCard patientId={patient.id} date={iso} water={day?.journal?.water_ml ?? 0} goal={waterGoalMl((patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml, day?.journal?.water_goal_ml)} /></div> },
           {
             key: "treino",
             icon: treinoIcon.url,
