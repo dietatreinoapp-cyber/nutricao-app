@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import type { DiaryProgressInput } from "@/lib/diary-progress-charts";
+import { DiaryBalanceProgressChart } from "@/components/DiaryProgressCharts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -256,9 +258,51 @@ export function WeightEntry({ patient, date: dateProp, trainer = false }: { pati
   );
 }
 
-export function WeightChart({ patient, diary, inSlide }: { patient: P; diary?: boolean; inSlide?: boolean }) {
+function buildWeightProgressInputs(logs: Log[], goal: Goal | undefined): DiaryProgressInput[] {
+  const weekly = goal?.weight_goal_weekly_kg;
+  const baseDate = goal?.weight_goal_start_date ?? logs[0]?.logged_on;
+  const baseKg = goal?.weight_goal_start_kg ?? logs[0]?.weight_kg;
+  const metas = new Map<string, number>();
+  if (weekly != null && baseDate && baseKg != null) {
+    const start = new Date(`${baseDate}T12:00:00`).getTime();
+    for (const l of logs) {
+      const days = (new Date(`${l.logged_on}T12:00:00`).getTime() - start) / 86400000;
+      metas.set(l.logged_on, Math.round((Number(baseKg) + Number(weekly) * (days / 7)) * 10) / 10);
+    }
+  }
+  return logs.map((l) => ({
+    date: l.logged_on,
+    value: Number(l.weight_kg),
+    meta: metas.get(l.logged_on) ?? null,
+  }));
+}
+
+export function WeightChart({
+  patient,
+  diary,
+  inSlide,
+  diaryBalanceProgress,
+}: {
+  patient: P;
+  diary?: boolean;
+  inSlide?: boolean;
+  diaryBalanceProgress?: boolean;
+}) {
   const { data: goal } = useGoal(patient.id);
   const { data: logs = [] } = useLogs(patient.id);
+  if (diary && diaryBalanceProgress) {
+    const points = buildWeightProgressInputs(logs, goal);
+    return (
+      <DiaryBalanceProgressChart
+        title="Progressão do peso"
+        seriesLabel="Peso (kg)"
+        points={points}
+        mode="avg"
+        emptyMessage="Nenhum registro de peso ainda."
+        className={cn(inSlide ? "mt-0" : "mt-6", "rounded-3xl p-6 sm:p-7")}
+      />
+    );
+  }
   const weekly = goal?.weight_goal_weekly_kg;
   const baseDate = goal?.weight_goal_start_date ?? logs[0]?.logged_on;
   const baseKg = goal?.weight_goal_start_kg ?? logs[0]?.weight_kg;
