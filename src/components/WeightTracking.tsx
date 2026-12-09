@@ -91,21 +91,21 @@ export function WeightGoal({
     const metaBlock =
       targetKg != null ? (
         <div className={afterWeightCard ? "min-w-0" : "shrink-0 text-right"}>
-          <p className={cn("font-sans text-xs font-normal tabular-nums text-[#4e5e59] dark:text-[#965d52]", afterWeightCard && "text-left")}>
+          <p className={cn("font-sans text-sm font-normal tabular-nums text-[#4e5e59] dark:text-[#965d52] sm:text-base", afterWeightCard && "text-left")}>
             Meta: <span className="font-semibold text-ink dark:text-[#F5F1E8]">{fmt(targetKg)} kg</span>
           </p>
           {elapsed != null && (
             <div
               className={cn(
-                "mt-1 overflow-hidden rounded-full bg-[#e6e3d6] dark:bg-[#3a3a3a]",
-                afterWeightCard ? "h-1.5 w-full max-w-none" : "ml-auto h-1.5 w-[5.5rem]",
+                "mt-1.5 overflow-hidden rounded-full bg-[#e6e3d6] dark:bg-[#3a3a3a]",
+                afterWeightCard ? "h-2 w-full max-w-none" : "ml-auto h-2 w-[6.5rem]",
               )}
             >
               <div className="h-full rounded-full bg-[#1D473B] dark:bg-[#337d68]" style={{ width: `${elapsed * 100}%` }} />
             </div>
           )}
           {remainingDays != null && (
-            <p className="mt-0.5 font-sans text-[10px] font-normal leading-tight text-[#4e5e59] dark:text-[#965d52]">
+            <p className="mt-1 font-sans text-xs font-normal leading-tight text-[#4e5e59] sm:text-sm dark:text-[#965d52]">
               {remainingDays > 0 ? `Faltam ${remainingDays} dias` : "Período encerrado"}
             </p>
           )}
@@ -115,7 +115,7 @@ export function WeightGoal({
       if (!metaBlock) return null;
       return (
         <section
-          className="min-w-0 rounded-2xl border border-[#4e5e59] bg-[#fdfbf8] p-4 dark:border-[#51322c] dark:bg-[#2b2b2b]"
+          className="min-w-0 rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-5 dark:border-[#51322c] dark:bg-[#2b2b2b] sm:p-6"
           data-tour="peso-goal-card"
         >
           {metaBlock}
@@ -283,7 +283,7 @@ export function WeightChart({ patient, diary, inSlide }: { patient: P; diary?: b
   }
   const data = [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v);
   const axisText = diary
-    ? { fill: "var(--wc-text)", fontSize: 12, fontFamily: "Work Sans, sans-serif" }
+    ? { fill: "var(--wc-text)", fontSize: 14, fontFamily: "Work Sans, sans-serif" }
     : undefined;
   return (
     <section
@@ -292,7 +292,7 @@ export function WeightChart({ patient, diary, inSlide }: { patient: P; diary?: b
         diary
           ? cn(
               inSlide ? "mt-0" : "mt-6",
-              "rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-5 [--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#F25830] [--wc-grid:rgba(78,94,89,0.6)] [--wc-text:#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#F5F1E8] dark:[--wc-grid:rgba(81,50,44,0.6)] dark:[--wc-text:#F25830]",
+              "rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-6 sm:p-7 [--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#F25830] [--wc-grid:rgba(78,94,89,0.6)] [--wc-text:#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#F5F1E8] dark:[--wc-grid:rgba(81,50,44,0.6)] dark:[--wc-text:#F25830]",
             )
           : "rounded-lg border p-4",
       )}
@@ -300,18 +300,18 @@ export function WeightChart({ patient, diary, inSlide }: { patient: P; diary?: b
       <h2
         className={cn(
           "flex items-center gap-2 font-display font-semibold",
-          diary ? "text-xl font-medium text-[#191919] dark:text-[#F5F1E8]" : "text-lg",
+          diary ? "text-2xl font-medium text-[#191919] dark:text-[#F5F1E8]" : "text-lg",
         )}
       >
         {!diary && <Scale className="h-5 w-5 text-primary" />}
         Progressão do peso
       </h2>
       {data.length === 0 ? (
-        <p className={cn("text-sm", diary ? "text-[#4e5e59] dark:text-[#965d52]" : "text-muted-foreground")}>
+        <p className={cn("text-sm", diary ? "text-base text-[#4e5e59] dark:text-[#965d52]" : "text-muted-foreground")}>
           Nenhum registro de peso ainda.
         </p>
       ) : (
-        <div className="h-64">
+        <div className={diary ? "h-72 sm:h-80" : "h-64"}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data}>
               <CartesianGrid
@@ -319,8 +319,8 @@ export function WeightChart({ patient, diary, inSlide }: { patient: P; diary?: b
                 stroke={diary ? "var(--wc-grid)" : "hsl(var(--border))"}
                 strokeLinecap={diary ? "round" : undefined}
               />
-              <XAxis dataKey="data" fontSize={12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} tickLine={diary ? { stroke: "var(--wc-axis)" } : undefined} />
-              <YAxis domain={["auto", "auto"]} fontSize={12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} width={diary ? 48 : undefined} />
+              <XAxis dataKey="data" fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} tickLine={diary ? { stroke: "var(--wc-axis)" } : undefined} />
+              <YAxis domain={["auto", "auto"]} fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} width={diary ? 54 : undefined} />
               <Tooltip contentStyle={{ background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)" }} labelStyle={{ color: "var(--popover-foreground)" }} />
               <Legend />
               <Line type="monotone" dataKey="Peso" stroke={diary ? "var(--wc-bar)" : "var(--primary)"} strokeWidth={2} connectNulls />
