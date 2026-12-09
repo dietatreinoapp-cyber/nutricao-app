@@ -242,7 +242,7 @@ function Today() {
           { key: "historico", icon: notasIcon.url, label: "Histórico", content: (pagination: ReactNode) => <DiaryHistoryCalendar patientId={patient.id} selected={historyDate} onSelect={setHistoryDate} afterCalendar={pagination} /> },
         ] : []),
       ]} />
-      {patient && tab !== "macros" && (
+      {patient && tab !== "macros" && tab !== "agua" && (
         <div className="space-y-3">
           <DiaryWeightCard patientId={patient.id} />
           <DiaryStudentPanels
