@@ -32,11 +32,19 @@ import { RecipeContribution } from "@/components/RecipeContribution";
 import { parseSteps } from "@/lib/snack-options";
 import { TrainingSheetEmbed } from "@/components/TrainingSheetEmbed";
 import { WorkoutDayCard } from "@/components/WorkoutHistory";
-import { latestValidWeight } from "@/components/WeightTracking";
+import { latestValidWeight, WeightChart } from "@/components/WeightTracking";
 import { WorkoutProgress } from "@/components/WorkoutProgress";
 import { RichTextView } from "@/components/RichText";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { DiaryDietProgressCharts } from "@/components/ProgressHistory";
+import {
+  DiaryDietProgressCharts,
+  KcalIntakeChart,
+  MacroEvolutionChart,
+  ProgressPeriodPills,
+  useProgressHistoryData,
+  WorkoutBurnChart,
+  type ProgressMacroKey,
+} from "@/components/ProgressHistory";
 import { cardioPace } from "@/lib/workout-report";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 import { cn } from "@/lib/utils";
@@ -606,6 +614,121 @@ export function DiaryPesoDiretrizesCard({ diet }: { diet: DiaryDietGuidelines })
               ? "Seu nutricionista ainda não publicou diretrizes para este plano."
               : "Seu treinador ainda não publicou diretrizes de treino."}
           </p>
+        )}
+      </div>
+    </DiaryCollapsiblePanel>
+  );
+}
+
+const diaryBalanceSelectTrigger =
+  "h-10 w-full rounded-lg border border-[#4e5e59] bg-[#fdfbf8] font-sans text-sm font-normal text-[#4e5e59] focus:ring-1 focus:ring-ring data-[placeholder]:text-[#4e5e59] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:text-[#965d52] dark:data-[placeholder]:text-[#965d52] [&_svg]:text-[#4e5e59] dark:[&_svg]:text-[#965d52]";
+
+const PESO_NUTRITION_BALANCE_OPTIONS = [
+  { key: "peso", label: "Peso" },
+  { key: "calorias", label: "Calorias" },
+  { key: "carboidratos", label: "Carboidratos" },
+  { key: "proteinas", label: "Proteínas" },
+  { key: "gorduras", label: "Gorduras" },
+] as const;
+type PesoNutritionBalanceKey = (typeof PESO_NUTRITION_BALANCE_OPTIONS)[number]["key"];
+
+function DiaryPesoNutritionBalanceCharts({
+  patientId,
+  patient,
+  balance,
+}: {
+  patientId: string;
+  patient: { id: string; weight_kg: number | null };
+  balance: PesoNutritionBalanceKey;
+}) {
+  const [days, setDays] = useState(30);
+  const { data, isLoading } = useProgressHistoryData(patientId, days);
+  const rows = data?.rows ?? [];
+  const ranges = data?.ranges ?? [];
+  const macroByBalance: Record<Exclude<PesoNutritionBalanceKey, "peso" | "calorias">, ProgressMacroKey> = {
+    carboidratos: "carbs",
+    proteinas: "protein",
+    gorduras: "fat",
+  };
+
+  if (balance === "peso") {
+    return <WeightChart patient={patient} diary inSlide />;
+  }
+
+  if (isLoading) {
+    return <div className="min-h-[8rem] animate-pulse rounded-lg bg-muted/30" aria-busy="true" aria-label="Carregando gráfico" />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <ProgressPeriodPills days={days} onChange={setDays} variant="diary" />
+      {balance === "calorias" && (
+        <>
+          <KcalIntakeChart rows={rows} ranges={ranges} variant="diary" />
+          <WorkoutBurnChart rows={rows} variant="diary" />
+        </>
+      )}
+      {balance in macroByBalance && (
+        <MacroEvolutionChart
+          rows={rows}
+          macro={macroByBalance[balance as keyof typeof macroByBalance]}
+          variant="diary"
+        />
+      )}
+    </div>
+  );
+}
+
+export function DiaryPesoProgressaoCard({
+  patientId,
+  patient,
+}: {
+  patientId: string;
+  patient: { id: string; weight_kg: number | null };
+}) {
+  const [mode, setMode] = useState<"dieta" | "treino">("dieta");
+  const [balance, setBalance] = useState<PesoNutritionBalanceKey | "">("");
+  const pill = (active: boolean) => diaryGuidelinePill(active);
+
+  return (
+    <DiaryCollapsiblePanel title="Progressão" panelId="peso-progressao" defaultOpen>
+      <div className="space-y-4">
+        <div className="flex gap-2">
+          <button type="button" className={pill(mode === "dieta")} onClick={() => setMode("dieta")}>
+            Dieta
+          </button>
+          <button type="button" className={pill(mode === "treino")} onClick={() => setMode("treino")}>
+            Treino
+          </button>
+        </div>
+        {mode === "dieta" ? (
+          <div className="space-y-3">
+            <p className="font-display text-sm font-medium text-[#1D473B] dark:text-[#F25830]">Balanço nutricional</p>
+            <Select
+              value={balance || undefined}
+              onValueChange={(value) => setBalance(value as PesoNutritionBalanceKey)}
+            >
+              <SelectTrigger className={diaryBalanceSelectTrigger} aria-label="Balanço nutricional">
+                <SelectValue placeholder="Seleção" />
+              </SelectTrigger>
+              <SelectContent className="border-[#4e5e59] bg-[#fdfbf8] font-sans dark:border-[#51322c] dark:bg-[#2b2b2b]">
+                {PESO_NUTRITION_BALANCE_OPTIONS.map((option) => (
+                  <SelectItem
+                    key={option.key}
+                    value={option.key}
+                    className="font-sans text-sm text-ink focus:bg-muted dark:text-[#F5F1E8]"
+                  >
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {balance ? <DiaryPesoNutritionBalanceCharts patientId={patientId} patient={patient} balance={balance} /> : null}
+          </div>
+        ) : (
+          <div className="min-w-0 [&_h3]:hidden [&_section_.grid_button]:h-10 [&_section_.grid_button]:rounded-full [&_section_.grid_button]:font-sans [&_section_.grid_button]:text-sm [&_section_button.bg-primary]:bg-[#1D473B] [&_section_button.bg-primary]:text-[#F5F1E8] dark:[&_section_button.bg-primary]:bg-[#F25830] dark:[&_section_button.bg-primary]:text-[#191919] [&_section]:space-y-3 [&_section]:rounded-none [&_section]:border-0 [&_section]:p-0 [&_select]:rounded-lg [&_select]:border-[#4e5e59] [&_select]:bg-[#fdfbf8] dark:[&_select]:border-[#51322c] dark:[&_select]:bg-[#2b2b2b]">
+            <WorkoutProgress patientId={patientId} />
+          </div>
         )}
       </div>
     </DiaryCollapsiblePanel>

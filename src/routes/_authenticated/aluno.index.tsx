@@ -25,7 +25,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { supabase } from "@/integrations/supabase/client";
 import { WeightChart, WeightGoal } from "@/components/WeightTracking";
 import { DiaryHistoryCalendar } from "@/components/DiaryHistoryCalendar";
-import { DiaryPesoDiretrizesCard, DiaryStudentPanels, DiaryWeightCard, ExtraMealLogs, FullDietToggle, HydrationCard, MealCheckIn, SummaryPanel, WaterQuickAmountEditor, WeeklyMetasCard, WorkoutSection, useDayLogs } from "@/components/DiaryWidgets";
+import { DiaryPesoDiretrizesCard, DiaryPesoProgressaoCard, DiaryStudentPanels, DiaryWeightCard, ExtraMealLogs, FullDietToggle, HydrationCard, MealCheckIn, SummaryPanel, WaterQuickAmountEditor, WeeklyMetasCard, WorkoutSection, useDayLogs } from "@/components/DiaryWidgets";
 import { dailyBaseGoal, diaryTargets, dayMonthLabel, relativeDayLabel, toISODate, waterGoalMl } from "@/lib/diary";
 import { PatientReminders } from "@/components/PatientReminders";
 import { WeeklyCheckin } from "@/components/WeeklyCheckin";
@@ -244,6 +244,13 @@ function Today() {
                   }}
                 />
                 <DiaryPesoDiretrizesCard diet={diet} />
+                <DiaryPesoProgressaoCard
+                  patientId={patient.id}
+                  patient={{
+                    id: patient.id,
+                    weight_kg: weightKg ?? (patient as { weight_kg?: number | null }).weight_kg ?? null,
+                  }}
+                />
                 <div className="origin-center scale-125 pt-1">{pagination}</div>
               </div>
             ),
