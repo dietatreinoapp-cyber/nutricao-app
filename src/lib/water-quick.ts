@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 
 const KEY = "ccg-water-quick-ml";
 const EVT = "ccg-water-quick-change";
+export const WATER_QUICK_EDIT_EVT = "ccg-water-quick-edit-request";
+
+export function requestWaterQuickEdit() {
+  window.dispatchEvent(new Event(WATER_QUICK_EDIT_EVT));
+}
 export const DEFAULT_WATER_QUICK_ML = 500;
 
 /** Parses a user-typed quick-add amount; accepts 50–5000 ml. */

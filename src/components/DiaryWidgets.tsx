@@ -1,5 +1,4 @@
-import { useWaterQuickMl, parseWaterQuick } from "@/lib/water-quick";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useWaterQuickMl, parseWaterQuick, requestWaterQuickEdit, WATER_QUICK_EDIT_EVT } from "@/lib/water-quick";
 import { searchBrandedFoods } from "@/lib/branded-foods.functions";
 import { analyzeMealAudio, analyzeMealPhoto } from "@/lib/meal-photo.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -1701,8 +1700,21 @@ export function HydrationCard({ patientId, date, water, goal }: { patientId: str
   const refresh = useRefresh(patientId, date);
   const [added, setAdded] = useState<number[]>([]);
   const [custom, setCustom] = useState("");
-  const [quickMl] = useWaterQuickMl();
+  const [quickMl, saveQuickMl] = useWaterQuickMl();
+  const [editingQuick, setEditingQuick] = useState(false);
+  const [quickDraft, setQuickDraft] = useState("");
+  const quickInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => setAdded([]), [date]);
+  useEffect(() => {
+    const openQuickEdit = () => {
+      setQuickDraft(String(quickMl));
+      setEditingQuick(true);
+      document.querySelector('[data-tour="agua-card"]')?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      window.requestAnimationFrame(() => quickInputRef.current?.focus());
+    };
+    window.addEventListener(WATER_QUICK_EDIT_EVT, openQuickEdit);
+    return () => window.removeEventListener(WATER_QUICK_EDIT_EVT, openQuickEdit);
+  }, [quickMl]);
   const set = async (v: number) => {
     try { await upsertJournal(patientId, date, { water_ml: Math.max(0, v) }); refresh(); } catch (e) { toast.error((e as Error).message); }
   };
@@ -1716,6 +1728,17 @@ export function HydrationCard({ patientId, date, water, goal }: { patientId: str
     window.setTimeout(() => { meta.content = original; }, 300);
   };
   const submitCustom = () => { resetZoom(); const ml = Math.round(Number(custom.replace(",", "."))); setCustom(""); if (ml > 0) add(ml); };
+  const commitQuickEdit = () => {
+    const n = parseWaterQuick(quickDraft);
+    if (!n) {
+      toast.error("Informe um valor entre 50 e 5000 ml");
+      setEditingQuick(false);
+      return;
+    }
+    saveQuickMl(n);
+    setEditingQuick(false);
+    toast.success(`Botão rápido: +${n} ml`);
+  };
   const pct = goal ? Math.min(100, (water / goal) * 100) : 0;
   const pill = "h-9 w-[4.75rem] rounded-lg bg-[#F5F1E8] font-sans text-sm text-[#191919] dark:bg-[#191919] dark:text-[#F5F1E8]";
   return (
@@ -1729,7 +1752,23 @@ export function HydrationCard({ patientId, date, water, goal }: { patientId: str
       <div className="mt-6 flex items-center gap-2.5">
         <input aria-label="Quantidade em ml" inputMode="numeric" placeholder="ml" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^0-9]/g, ""))} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} onBlur={submitCustom}
           className={pill + " text-center outline-none placeholder:text-[#191919]/60 dark:placeholder:text-[#F5F1E8]/60"} />
-        <button type="button" className={pill} onClick={() => add(quickMl)}>+{quickMl} ml</button>
+        {editingQuick ? (
+          <input
+            ref={quickInputRef}
+            aria-label="Quantidade do botão rápido em ml"
+            inputMode="numeric"
+            value={quickDraft}
+            onChange={(e) => setQuickDraft(e.target.value.replace(/[^0-9]/g, ""))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Escape") setEditingQuick(false);
+            }}
+            onBlur={commitQuickEdit}
+            className={pill + " text-center outline-none ring-2 ring-[#F5F1E8] dark:ring-[#191919]"}
+          />
+        ) : (
+          <button type="button" className={pill} onClick={() => add(quickMl)}>+{quickMl} ml</button>
+        )}
         <button type="button" className="h-9 w-[4.75rem] rounded-lg bg-[#F25830] font-display text-sm text-[#F5F1E8] dark:bg-[#1D473B]" onClick={() => add(Math.max(0, goal - water))}>Meta</button>
         <div className="ml-auto flex items-center gap-3">
           <button type="button" aria-label="Desfazer" disabled={!water} onClick={undo} className="text-[#F25830] disabled:opacity-40 dark:text-[#1D473B]"><Undo2 className="h-6 w-6" /></button>
@@ -1740,29 +1779,15 @@ export function HydrationCard({ patientId, date, water, goal }: { patientId: str
 }
 
 export function WaterQuickAmountEditor() {
-  const [ml, save] = useWaterQuickMl();
-  const [open, setOpen] = useState(false);
-  const [v, setV] = useState("");
-  const submit = () => {
-    const n = parseWaterQuick(v);
-    if (!n) { toast.error("Informe um valor entre 50 e 5000 ml"); return; }
-    save(n); setOpen(false); toast.success(`Botão rápido: +${n} ml`);
-  };
   return (
-    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setV(String(ml)); }}>
-      <PopoverTrigger asChild>
-        <button type="button" aria-label="Editar quantidade do botão rápido de água" className="p-1 text-[#1D473B] dark:text-[#F25830]">
-          <SquarePen className="h-5 w-5" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-60 space-y-2">
-        <p className="font-sans text-sm">Quantidade do botão rápido (ml)</p>
-        <div className="flex gap-2">
-          <input autoFocus inputMode="numeric" value={v} onChange={(e) => setV(e.target.value.replace(/[^0-9]/g, ""))} onKeyDown={(e) => e.key === "Enter" && submit()} className="h-9 w-full rounded-md border bg-background px-2 font-sans text-sm" />
-          <button type="button" onClick={submit} className="h-9 rounded-md bg-[#1D473B] px-3 font-sans text-sm text-[#F5F1E8] dark:bg-[#F25830] dark:text-[#191919]">Salvar</button>
-        </div>
-      </PopoverContent>
-    </Popover>
+    <button
+      type="button"
+      aria-label="Editar quantidade do botão rápido de água"
+      className="p-1 text-[#1D473B] dark:text-[#F25830]"
+      onClick={() => requestWaterQuickEdit()}
+    >
+      <SquarePen className="h-5 w-5" />
+    </button>
   );
 }
 
