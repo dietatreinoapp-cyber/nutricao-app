@@ -69,10 +69,11 @@ export function SpotlightTour({
     const selector = step.target ? `[data-tour="${step.target}"]` : undefined;
     const measure = (scroll: boolean) => setRect(measureTarget(selector, scroll));
     const needsLayout = !!(step.tab || step.openMeal);
-    const baseDelay = needsLayout ? 360 : 100;
+    const baseDelay = needsLayout ? 420 : 100;
     const timer = window.setTimeout(() => measure(true), baseDelay);
-    const retry = step.target ? window.setTimeout(() => measure(true), baseDelay + 280) : undefined;
-    const layoutRetry = needsLayout && step.target ? window.setTimeout(() => measure(true), baseDelay + 520) : undefined;
+    const retry = step.target ? window.setTimeout(() => measure(true), baseDelay + 300) : undefined;
+    const layoutRetry = needsLayout && step.target ? window.setTimeout(() => measure(true), baseDelay + 580) : undefined;
+    const layoutRetryLate = needsLayout && step.target ? window.setTimeout(() => measure(true), baseDelay + 900) : undefined;
     const reflow = () => {
       if (scrollRaf.current != null) return;
       scrollRaf.current = requestAnimationFrame(() => {
@@ -86,6 +87,7 @@ export function SpotlightTour({
       window.clearTimeout(timer);
       if (retry !== undefined) window.clearTimeout(retry);
       if (layoutRetry !== undefined) window.clearTimeout(layoutRetry);
+      if (layoutRetryLate !== undefined) window.clearTimeout(layoutRetryLate);
       if (scrollRaf.current != null) cancelAnimationFrame(scrollRaf.current);
       scrollRaf.current = null;
       window.removeEventListener("resize", reflow);
@@ -111,7 +113,7 @@ export function SpotlightTour({
       aria-modal="true"
       aria-labelledby="spotlight-title"
     >
-      <div className="absolute inset-0 bg-black/55" aria-hidden />
+      <div className="absolute inset-0 z-[80] bg-black/55" aria-hidden onPointerDown={(e) => e.preventDefault()} />
       {rect && (
         <div
           aria-hidden
@@ -126,7 +128,10 @@ export function SpotlightTour({
         />
       )}
       <div className="pointer-events-none fixed inset-0 z-[82] flex items-center justify-center p-4">
-        <div className="pointer-events-auto flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
+        <div
+          data-tour-coachmark
+          className="pointer-events-auto flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl"
+        >
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
             <p className="text-xs text-muted-foreground">
               Passo {stepIndex + 1} de {stepCount}

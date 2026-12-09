@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SpotlightTour, type SpotlightStep } from "@/components/SpotlightTour";
@@ -14,6 +15,7 @@ const STEPS: SpotlightStep[] = [
     title: "Diário",
     text: "É a sua tela do dia a dia. Escolha a data no topo e acompanhe as calorias que ainda restam.",
     target: "diary-date",
+    tab: "macros",
     tips: [
       "Registre seu peso ao acordar, em jejum.",
       "Abra cada refeição e marque os alimentos que comeu.",
@@ -117,26 +119,56 @@ type PatientTourContextValue = {
 
 const PatientTourContext = createContext<PatientTourContextValue | null>(null);
 
+const isDiaryPath = (pathname: string) => pathname === "/aluno" || pathname === "/aluno/";
+
 /** Single tour instance for the student shell (auto + manual); survives settings sheet close. */
 export function PatientTourProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const prepareStepRef = useRef<((step: SpotlightStep) => void) | undefined>(undefined);
+  const pendingOpenRef = useRef(false);
+  const autoStartQueuedRef = useRef(false);
 
   const registerPrepareStep = useCallback((fn: ((step: SpotlightStep) => void) | undefined) => {
     prepareStepRef.current = fn;
   }, []);
 
-  const startTour = useCallback((beforeOpen?: () => void) => {
-    beforeOpen?.();
+  const openTour = useCallback(() => {
     requestAnimationFrame(() => setOpen(true));
   }, []);
 
-  useEffect(() => {
-    try {
-      if (!localStorage.getItem(STORAGE_KEY)) startTour();
-    } catch {
-      /* ignore */
+  const startTour = useCallback((beforeOpen?: () => void) => {
+    beforeOpen?.();
+    if (!isDiaryPath(pathname)) {
+      pendingOpenRef.current = true;
+      void navigate({ to: "/aluno", search: {} });
+      return;
     }
+    openTour();
+  }, [navigate, openTour, pathname]);
+
+  useEffect(() => {
+    if (!pendingOpenRef.current || !isDiaryPath(pathname)) return;
+    pendingOpenRef.current = false;
+    const timer = window.setTimeout(openTour, 100);
+    return () => window.clearTimeout(timer);
+  }, [pathname, openTour]);
+
+  useEffect(() => {
+    if (autoStartQueuedRef.current) return;
+    autoStartQueuedRef.current = true;
+    try {
+      if (localStorage.getItem(STORAGE_KEY)) return;
+    } catch {
+      return;
+    }
+    if (!isDiaryPath(pathname)) {
+      pendingOpenRef.current = true;
+      void navigate({ to: "/aluno", search: {} });
+      return;
+    }
+    openTour();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- first visit only
   }, []);
 
@@ -187,7 +219,10 @@ export function PatientOnboarding({
   useEffect(() => {
     if (!open) return;
     const current = STEPS[step];
-    if (current) prepareRef.current?.(current);
+    if (!current) return;
+    prepareRef.current?.(current);
+    const retry = window.setTimeout(() => prepareRef.current?.(current), 450);
+    return () => window.clearTimeout(retry);
   }, [open, step]);
 
   const current = STEPS[step] ?? STEPS[0]!;
