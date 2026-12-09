@@ -242,7 +242,7 @@ function Today() {
                     weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
                   }}
                 />
-                <WeightGoal patient={patient} canEdit={false} />
+                <WeightGoal patient={patient} canEdit={false} diary />
                 {pagination}
               </div>
             ),

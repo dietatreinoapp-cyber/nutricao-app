@@ -11,14 +11,24 @@ describe("parseTrainingEmbedChromeMessage", () => {
         allowed,
         allowed,
       ),
-    ).toBe(true);
+    ).toEqual({ kind: "workoutActive", workoutActive: true });
     expect(
       parseTrainingEmbedChromeMessage(
         { source: TRAINING_EMBED_CHROME_SOURCE, workoutActive: false },
         allowed,
         allowed,
       ),
-    ).toBe(false);
+    ).toEqual({ kind: "workoutActive", workoutActive: false });
+  });
+
+  it("accepts zoom reset requests from the training origin", () => {
+    expect(
+      parseTrainingEmbedChromeMessage(
+        { source: TRAINING_EMBED_CHROME_SOURCE, resetInputZoom: true },
+        allowed,
+        allowed,
+      ),
+    ).toEqual({ kind: "resetInputZoom" });
   });
 
   it("ignores other origins and payloads", () => {
