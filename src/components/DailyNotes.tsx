@@ -4,6 +4,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { canAddDailyNote, canEditDailyNote, DAILY_NOTE_MAX_CHARS, DAILY_NOTES_LIMIT } from "@/lib/daily-notes";
+import { resetIosInputZoom } from "@/lib/ios-input-zoom";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -31,6 +32,11 @@ export function DailyNotes({ patientId, date, readOnly }: { patientId: string; d
   const [editText, setEditText] = useState("");
   const [busy, setBusy] = useState(false);
 
+  function clearInputZoom() {
+    (document.activeElement as HTMLElement | null)?.blur();
+    resetIosInputZoom();
+  }
+
   async function run(fn: () => Promise<{ error: unknown }>, ok: string) {
     setBusy(true);
     const { error } = await fn();
@@ -38,6 +44,7 @@ export function DailyNotes({ patientId, date, readOnly }: { patientId: string; d
     if (error) { toast.error("Não foi possível salvar a nota."); return false; }
     toast.success(ok);
     qc.invalidateQueries({ queryKey: key });
+    clearInputZoom();
     return true;
   }
 
