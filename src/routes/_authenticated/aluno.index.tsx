@@ -133,6 +133,12 @@ function Today() {
     setOffset(Math.round((x.getTime() - t.getTime()) / 86400000));
     setCalOpen(false);
   };
+  const patientServiceType = (patient as { service_type?: string | null } | undefined)?.service_type;
+  const showFixedDiaryPanels =
+    !!patient
+    && tab !== "macros"
+    && tab !== "agua"
+    && !(tab === "treino" && allowsManualWorkouts(patientServiceType));
 
   return (
     <div className="space-y-6">
@@ -241,7 +247,7 @@ function Today() {
           { key: "historico", icon: notasIcon.url, label: "Histórico", content: (pagination: ReactNode) => <DiaryHistoryCalendar patientId={patient.id} selected={historyDate} onSelect={setHistoryDate} afterCalendar={pagination} /> },
         ] : []),
       ]} />
-      {patient && tab !== "macros" && tab !== "agua" && (
+      {showFixedDiaryPanels && (
         <div className="space-y-3">
           <DiaryWeightCard patientId={patient.id} />
           <DiaryStudentPanels
