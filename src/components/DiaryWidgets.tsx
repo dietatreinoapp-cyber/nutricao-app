@@ -1629,7 +1629,7 @@ export function WorkoutSection({
   const onDateChange = (_next: Date) => {
     refresh();
   };
-  const weekSummary = workoutActive ? null : <WeeklyTreinosCard patientId={patientId} date={date} serviceType={serviceType} />;
+  const weekSummary = workoutActive || manual ? null : <WeeklyTreinosCard patientId={patientId} date={date} serviceType={serviceType} />;
 
   if (manual) {
     return (
