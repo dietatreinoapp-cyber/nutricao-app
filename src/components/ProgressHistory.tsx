@@ -17,6 +17,13 @@ export const PROGRESS_PERIODS = [
   { key: 90, label: "90 dias" },
   { key: 0, label: "Todo o período" },
 ] as const;
+const DIARY_DIET_CHART_VIEWS = [
+  { key: "all", label: "Todos" },
+  { key: "kcal", label: "Ingestão" },
+  { key: "macros", label: "Macros" },
+  { key: "treino", label: "Treino" },
+] as const;
+type DiaryDietChartView = (typeof DIARY_DIET_CHART_VIEWS)[number]["key"];
 const MACROS = [
   { key: "carbs", label: "Carboidratos" },
   { key: "protein", label: "Proteínas" },
@@ -202,6 +209,26 @@ export function ProgressPeriodPills({
   );
 }
 
+function DiaryDietChartViewPills({ view, onChange }: { view: DiaryDietChartView; onChange: (view: DiaryDietChartView) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Gráficos de dieta">
+      {DIARY_DIET_CHART_VIEWS.map((p) => (
+        <button
+          key={p.key}
+          type="button"
+          onClick={() => onChange(p.key)}
+          className={cn(
+            "h-9 rounded-full px-3 font-sans text-sm font-normal transition-colors",
+            view === p.key ? diaryPillActive : diaryPillIdle,
+          )}
+        >
+          {p.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function KcalIntakeChart({
   rows,
   ranges,
@@ -287,6 +314,22 @@ export function MacroEvolutionChart({
           </button>
         ))}
       </div>
+    ) : variant === "diary" ? (
+      <div className="flex flex-wrap gap-1.5">
+        {MACROS.map((x) => (
+          <button
+            key={x.key}
+            type="button"
+            onClick={() => onMacroChange(x.key)}
+            className={cn(
+              "h-8 rounded-full px-2.5 font-sans text-xs font-normal transition-colors",
+              macro === x.key ? diaryPillActive : diaryPillIdle,
+            )}
+          >
+            {x.label}
+          </button>
+        ))}
+      </div>
     ) : null);
   const metaKey = macro === "water" ? "waterGoal" : (`${macro}Meta` as const);
   return (
@@ -333,18 +376,26 @@ export function WorkoutBurnChart({ rows, variant = "profile" }: { rows: Progress
 /** Gráficos de dieta na aba Progressão do Diário (antes no Perfil). */
 export function DiaryDietProgressCharts({ patientId }: { patientId: string }) {
   const [days, setDays] = useState(30);
+  const [chartView, setChartView] = useState<DiaryDietChartView>("all");
+  const [macro, setMacro] = useState<ProgressMacroKey>("carbs");
   const { data, isLoading } = useProgressHistoryData(patientId, days);
   const rows = data?.rows ?? [];
   const ranges = data?.ranges ?? [];
   if (isLoading) {
     return <div className="min-h-[8rem] animate-pulse rounded-lg bg-muted/30" aria-busy="true" aria-label="Carregando gráficos" />;
   }
+  const showKcal = chartView === "all" || chartView === "kcal";
+  const showMacros = chartView === "all" || chartView === "macros";
+  const showTreino = chartView === "all" || chartView === "treino";
   return (
     <div className="space-y-4">
-      <ProgressPeriodPills days={days} onChange={setDays} variant="diary" />
-      <KcalIntakeChart rows={rows} ranges={ranges} variant="diary" />
-      <MacroEvolutionChart rows={rows} macro="carbs" variant="diary" />
-      <WorkoutBurnChart rows={rows} variant="diary" />
+      <div className="space-y-3">
+        <ProgressPeriodPills days={days} onChange={setDays} variant="diary" />
+        <DiaryDietChartViewPills view={chartView} onChange={setChartView} />
+      </div>
+      {showKcal && <KcalIntakeChart rows={rows} ranges={ranges} variant="diary" />}
+      {showMacros && <MacroEvolutionChart rows={rows} macro={macro} onMacroChange={setMacro} variant="diary" />}
+      {showTreino && <WorkoutBurnChart rows={rows} variant="diary" />}
     </div>
   );
 }
