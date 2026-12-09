@@ -141,6 +141,7 @@ function Today() {
     !!patient
     && tab !== "macros"
     && tab !== "agua"
+    && tab !== "historico"
     && !hideTreinoFixedPanels;
 
   return (
