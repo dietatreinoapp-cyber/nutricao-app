@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { plainRichText, richTextGuidelineItems } from "./rich-text";
 
 export const TRAINING_GROUPS = ["Peito", "Costas", "Ombros", "Bíceps", "Tríceps", "Quadríceps", "Posteriores", "Glúteos", "Panturrilha", "Abdômen", "Outros"];
 const text = z.string().max(2000);
@@ -77,6 +78,19 @@ export function trainingDraftProblems(draft: TrainingDraft, email: string | null
   });
   return problems;
 }
+export function trainingGuidelineBulletItems(guidelines: [string, string][] | null | undefined): string[] {
+  if (!guidelines?.length) return [];
+  const out: string[] = [];
+  for (const [title, body] of guidelines) {
+    if (body.trim()) out.push(...richTextGuidelineItems(body));
+    else {
+      const plain = plainRichText(title).trim();
+      if (plain && plain !== "Diretriz") out.push(plain);
+    }
+  }
+  return out;
+}
+
 export function toTrainingAppSheet(draft: TrainingDraft, email: string, active: boolean): TrainingAppSheet {
   const guidelines = draft.guidelines.split(/\n\s*\n/).map(block => block.trim()).filter(Boolean).map(block => {
     const [first = "", ...rest] = block.split("\n");

@@ -52,6 +52,33 @@ export const listTrainingAppSheets = createServerFn({ method: "POST" })
     return { sheets: result.data?.sheets ?? [], error: result.error };
   });
 
+/** Read-only training guidelines for the signed-in patient (active sheet from Nimble). */
+export const getPatientTrainingGuidelineItems = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const claimEmail = (context.claims as { email?: string }).email?.trim().toLowerCase();
+    const { data: patient, error: patientError } = await context.supabase
+      .from("patients")
+      .select("email, professional_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (patientError || !patient?.professional_id) return { items: [] as string[] };
+    const studentEmail = (patient.email?.trim().toLowerCase() || claimEmail) ?? "";
+    if (!studentEmail) return { items: [] };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: proUser, error: proError } = await supabaseAdmin.auth.admin.getUserById(patient.professional_id);
+    const proEmail = proUser?.user?.email?.trim().toLowerCase();
+    if (proError || !proEmail) return { items: [] };
+
+    const { callTrainingApp } = await import("./training-app.server");
+    const { trainingGuidelineBulletItems } = await import("./training-builder");
+    type Payload = { guidelines?: [string, string][] | null; sheet?: { guidelines?: [string, string][] | null } };
+    const result = await callTrainingApp<Payload>(proEmail, { action: "get_active_sheet", student_email: studentEmail });
+    const guidelines = result.data?.sheet?.guidelines ?? result.data?.guidelines ?? null;
+    return { items: trainingGuidelineBulletItems(guidelines) };
+  });
+
 export const publishTrainingSheet = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ draft: trainingDraftSchema, active: z.boolean() }).parse(input))
