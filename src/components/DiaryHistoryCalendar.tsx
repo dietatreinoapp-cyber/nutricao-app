@@ -92,8 +92,9 @@ export function DiaryHistoryCalendar({
           : "space-y-5"
       }
     >
-      <div className="relative w-full overflow-hidden rounded-3xl bg-hero p-5 text-hero-foreground shadow-sm sm:p-7">
-        <div className="mb-5 flex items-center justify-between gap-2">
+      <div className="relative w-full overflow-hidden rounded-3xl bg-hero p-6 text-hero-foreground shadow-sm">
+        <h2 className="font-display text-2xl font-medium leading-none text-[#F5F1E8] dark:text-[#191919]">Histórico</h2>
+        <div className="mt-6 mb-5 flex items-center justify-between gap-2">
           <Button
             type="button"
             variant="ghost"
