@@ -96,6 +96,9 @@ export type PromptGeneratorInput = {
   blockId: PromptDiaryBlockId;
   taskTypeId: PromptTaskTypeId;
   description: string;
+  /** Imagem anexada na UI (o binário não entra no texto; apenas a seção de referência). */
+  hasVisualReference?: boolean;
+  visualReferenceFocus?: string;
 };
 
 export function buildDiaryPrompt(input: PromptGeneratorInput): string {
@@ -131,5 +134,16 @@ export function buildDiaryPrompt(input: PromptGeneratorInput): string {
     "",
     detail,
   ];
+
+  const focus = input.visualReferenceFocus?.trim();
+  if (input.hasVisualReference || focus) {
+    lines.push(
+      "",
+      "## Referência visual",
+      "- Analise o print anexado junto a este prompt como referência exata do layout ou bug descrito acima.",
+    );
+    if (focus) lines.push(`- Foco no print: ${focus}`);
+  }
+
   return lines.join("\n");
 }
