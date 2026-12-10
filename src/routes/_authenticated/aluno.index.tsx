@@ -23,7 +23,6 @@ import { fmt, macrosFor, sumMacros, type Macros } from "@/lib/nutrition";
 import { SubstituteDialog } from "@/components/SubstituteDialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { supabase } from "@/integrations/supabase/client";
-import { WeightChart, WeightGoal } from "@/components/WeightTracking";
 import { DiaryHistoryCalendar } from "@/components/DiaryHistoryCalendar";
 import { DiaryPesoDiretrizesCard, DiaryPesoMetasCard, DiaryPesoProgressaoCard, DiaryStudentPanels, DiaryWeightCard, ExtraMealLogs, FullDietToggle, HydrationCard, MealCheckIn, OtherDrinksCard, SummaryPanel, WaterQuickAmountEditor, WeeklyMetasCard, WorkoutSection, useDayLogs } from "@/components/DiaryWidgets";
 import { dailyBaseGoal, diaryTargets, dayMonthLabel, relativeDayLabel, toISODate, waterGoalMl } from "@/lib/diary";
@@ -137,6 +136,7 @@ function Today() {
   const hideTreinoFixedPanels =
     tab === "treino"
     && (allowsManualWorkouts(patientServiceType) || patientServiceType === "dieta_treino");
+  const hidePesoDuplicateFixedPanels = tab === "peso" || tab === "metas";
   const showFixedDiaryPanels =
     !!patient
     && tab !== "macros"
@@ -300,30 +300,26 @@ function Today() {
       {showFixedDiaryPanels && (
         <div className="space-y-3">
           <DiaryWeightCard patientId={patient.id} />
-          {(tab === "peso" || tab === "metas") && (
-            <div className="space-y-3">
-              <WeightGoal patient={patient} canEdit={false} diary afterWeightCard />
-              <WeightChart patient={patient} diary inSlide />
-            </div>
+          {!hidePesoDuplicateFixedPanels && (
+            <DiaryStudentPanels
+              patientId={patient.id}
+              date={iso}
+              serviceType={(patient as { service_type?: string | null }).service_type}
+              diet={diet}
+              consumedToday={consumed}
+              mealsCount={meals.length}
+              todayWaterMl={day?.journal?.water_ml ?? 0}
+              waterGoalMl={waterGoalMl(
+                (patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml,
+                day?.journal?.water_goal_ml,
+              )}
+              weightKg={weightKg ?? null}
+              weightGoals={{
+                weight_goal_target_kg: (patient as { weight_goal_target_kg?: number | null }).weight_goal_target_kg ?? null,
+                weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
+              }}
+            />
           )}
-          <DiaryStudentPanels
-            patientId={patient.id}
-            date={iso}
-            serviceType={(patient as { service_type?: string | null }).service_type}
-            diet={diet}
-            consumedToday={consumed}
-            mealsCount={meals.length}
-            todayWaterMl={day?.journal?.water_ml ?? 0}
-            waterGoalMl={waterGoalMl(
-              (patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml,
-              day?.journal?.water_goal_ml,
-            )}
-            weightKg={weightKg ?? null}
-            weightGoals={{
-              weight_goal_target_kg: (patient as { weight_goal_target_kg?: number | null }).weight_goal_target_kg ?? null,
-              weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
-            }}
-          />
         </div>
       )}
       {tab === "agua" && patient && <WaterHistoryChart patientId={patient.id} goal={waterGoalMl((patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml, day?.journal?.water_goal_ml)} />}
