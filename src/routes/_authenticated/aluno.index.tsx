@@ -265,6 +265,14 @@ function Today() {
                   }}
                 />
                 <div className="origin-center scale-125 pt-1">{pagination}</div>
+                <DiaryWeightCard
+                  patientId={patient.id}
+                  embedProgressChart
+                  patientForChart={{
+                    id: patient.id,
+                    weight_kg: weightKg ?? (patient as { weight_kg?: number | null }).weight_kg ?? null,
+                  }}
+                />
                 <DiaryPesoMetasCard
                   patientId={patient.id}
                   date={iso}
@@ -297,40 +305,27 @@ function Today() {
           { key: "historico", icon: notasIcon.url, label: "Histórico", content: (pagination: ReactNode) => <DiaryHistoryCalendar patientId={patient.id} selected={historyDate} onSelect={setHistoryDate} afterCalendar={pagination} /> },
         ] : []),
       ]} />
-      {showFixedDiaryPanels && (
+      {showFixedDiaryPanels && !hidePesoDuplicateFixedPanels && (
         <div className="space-y-3">
-          <DiaryWeightCard
+          <DiaryWeightCard patientId={patient.id} />
+          <DiaryStudentPanels
             patientId={patient.id}
-            embedProgressChart={hidePesoDuplicateFixedPanels}
-            patientForChart={
-              hidePesoDuplicateFixedPanels
-                ? {
-                    id: patient.id,
-                    weight_kg: weightKg ?? (patient as { weight_kg?: number | null }).weight_kg ?? null,
-                  }
-                : undefined
-            }
+            date={iso}
+            serviceType={(patient as { service_type?: string | null }).service_type}
+            diet={diet}
+            consumedToday={consumed}
+            mealsCount={meals.length}
+            todayWaterMl={day?.journal?.water_ml ?? 0}
+            waterGoalMl={waterGoalMl(
+              (patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml,
+              day?.journal?.water_goal_ml,
+            )}
+            weightKg={weightKg ?? null}
+            weightGoals={{
+              weight_goal_target_kg: (patient as { weight_goal_target_kg?: number | null }).weight_goal_target_kg ?? null,
+              weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
+            }}
           />
-          {!hidePesoDuplicateFixedPanels && (
-            <DiaryStudentPanels
-              patientId={patient.id}
-              date={iso}
-              serviceType={(patient as { service_type?: string | null }).service_type}
-              diet={diet}
-              consumedToday={consumed}
-              mealsCount={meals.length}
-              todayWaterMl={day?.journal?.water_ml ?? 0}
-              waterGoalMl={waterGoalMl(
-                (patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml,
-                day?.journal?.water_goal_ml,
-              )}
-              weightKg={weightKg ?? null}
-              weightGoals={{
-                weight_goal_target_kg: (patient as { weight_goal_target_kg?: number | null }).weight_goal_target_kg ?? null,
-                weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
-              }}
-            />
-          )}
         </div>
       )}
       {tab === "agua" && patient && <WaterHistoryChart patientId={patient.id} goal={waterGoalMl((patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml, day?.journal?.water_goal_ml)} />}
