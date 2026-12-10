@@ -264,6 +264,7 @@ function Today() {
                     weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
                   }}
                 />
+                <div className="origin-center scale-125 pt-1">{pagination}</div>
                 <DiaryPesoMetasCard
                   patientId={patient.id}
                   date={iso}
@@ -290,7 +291,6 @@ function Today() {
                     weight_kg: weightKg ?? (patient as { weight_kg?: number | null }).weight_kg ?? null,
                   }}
                 />
-                <div className="origin-center scale-125 pt-1">{pagination}</div>
               </div>
             ),
           },
