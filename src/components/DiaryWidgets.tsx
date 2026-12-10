@@ -239,9 +239,12 @@ export function DiaryWeightCard({
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [priorKg, setPriorKg] = useState<number | null>(null);
+  const [chartExpanded, setChartExpanded] = useState(false);
+  const canExpandChart = embedProgressChart && !!patientForChart;
   const today = toISODate(new Date());
   useEffect(() => {
     setPriorKg(null);
+    setChartExpanded(false);
   }, [patientId, today]);
   const { data: logs, isLoading } = useQuery({
     queryKey: ["weight-logs", patientId, "diary-card"],
@@ -309,24 +312,47 @@ export function DiaryWeightCard({
   if (isLoading) {
     return <section className={cn(diaryWeightCard, "min-h-[6.5rem] animate-pulse")} aria-busy="true" aria-label="Carregando peso" data-tour="peso-card" />;
   }
+  const weightHeader = (
+    <>
+      <p className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className="font-display text-sm font-normal text-ink dark:text-[#F5F1E8]">Peso</span>
+        <span className="font-display text-base font-medium tabular-nums text-ink dark:text-[#F5F1E8]">
+          {current ? `${formatWeightKg(current.weight_kg)} kg` : "—"}
+        </span>
+        {current && (
+          <span className={cn("font-sans text-xs font-normal", diaryWeightMuted)}>({brWeightDate(current.logged_on)})</span>
+        )}
+      </p>
+      {previousKg != null && (
+        <p className={cn("shrink-0 text-right font-sans text-xs font-normal tabular-nums", diaryWeightAccent)}>
+          Anterior: {formatWeightKg(previousKg)} kg
+        </p>
+      )}
+    </>
+  );
   return (
     <section className={diaryWeightCard} data-tour="peso-card">
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <p className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="font-display text-sm font-normal text-ink dark:text-[#F5F1E8]">Peso</span>
-          <span className="font-display text-base font-medium tabular-nums text-ink dark:text-[#F5F1E8]">
-            {current ? `${formatWeightKg(current.weight_kg)} kg` : "—"}
-          </span>
-          {current && (
-            <span className={cn("font-sans text-xs font-normal", diaryWeightMuted)}>({brWeightDate(current.logged_on)})</span>
-          )}
-        </p>
-        {previousKg != null && (
-          <p className={cn("shrink-0 text-right font-sans text-xs font-normal tabular-nums", diaryWeightAccent)}>
-            Anterior: {formatWeightKg(previousKg)} kg
-          </p>
-        )}
-      </div>
+      {canExpandChart ? (
+        <button
+          type="button"
+          className="flex min-w-0 w-full items-center gap-2 rounded-lg text-left transition-colors hover:bg-[#4e5e59]/[0.07] dark:hover:bg-[#51322c]/25 -mx-0.5 px-0.5 py-0.5"
+          aria-expanded={chartExpanded}
+          aria-controls="diary-weight-progress-chart"
+          aria-label={chartExpanded ? "Recolher progressão do peso" : "Expandir progressão do peso"}
+          onClick={() => setChartExpanded((open) => !open)}
+        >
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3">{weightHeader}</div>
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 shrink-0 text-[#4e5e59] transition-transform duration-200 dark:text-[#965d52]",
+              chartExpanded && "rotate-180",
+            )}
+            aria-hidden
+          />
+        </button>
+      ) : (
+        <div className="flex min-w-0 items-center justify-between gap-3">{weightHeader}</div>
+      )}
       <form
         className="mt-4 flex min-w-0 items-center gap-2"
         onSubmit={(e) => {
@@ -351,8 +377,10 @@ export function DiaryWeightCard({
           Salvar
         </button>
       </form>
-      {embedProgressChart && patientForChart && (
-        <WeightChart patient={patientForChart} diary inSlide embedded />
+      {canExpandChart && chartExpanded && patientForChart && (
+        <div className="min-w-0" id="diary-weight-progress-chart">
+          <WeightChart patient={patientForChart} diary inSlide embedded />
+        </div>
       )}
     </section>
   );
