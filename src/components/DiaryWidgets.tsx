@@ -225,7 +225,16 @@ export function MetasCard({
 }
 
 /** Card compacto de peso no diário (abaixo do carrossel). */
-export function DiaryWeightCard({ patientId }: { patientId: string }) {
+export function DiaryWeightCard({
+  patientId,
+  embedProgressChart,
+  patientForChart,
+}: {
+  patientId: string;
+  /** Inclui gráfico Progressão do peso no mesmo card (aba Peso). */
+  embedProgressChart?: boolean;
+  patientForChart?: { id: string; weight_kg: number | null };
+}) {
   const qc = useQueryClient();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -284,6 +293,7 @@ export function DiaryWeightCard({ patientId }: { patientId: string }) {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["weight-logs", patientId] }),
         qc.invalidateQueries({ queryKey: ["weight-logs", patientId, "diary-card"] }),
+        qc.invalidateQueries({ queryKey: ["weight-goal", patientId] }),
         qc.invalidateQueries({ queryKey: ["diary-patient-metas", patientId] }),
         qc.invalidateQueries({ queryKey: ["weight-history", patientId] }),
         qc.invalidateQueries({ queryKey: ["my-patient"] }),
@@ -341,6 +351,9 @@ export function DiaryWeightCard({ patientId }: { patientId: string }) {
           Salvar
         </button>
       </form>
+      {embedProgressChart && patientForChart && (
+        <WeightChart patient={patientForChart} diary inSlide embedded />
+      )}
     </section>
   );
 }

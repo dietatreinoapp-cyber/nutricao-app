@@ -277,16 +277,22 @@ function buildWeightProgressInputs(logs: Log[], goal: Goal | undefined): DiaryPr
   }));
 }
 
+const diaryWeightChartVars =
+  "[--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#F25830] [--wc-grid:rgba(78,94,89,0.6)] [--wc-text:#1D473B] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#F5F1E8] dark:[--wc-grid:rgba(81,50,44,0.6)] dark:[--wc-text:#F25830]";
+
 export function WeightChart({
   patient,
   diary,
   inSlide,
   diaryBalanceProgress,
+  embedded,
 }: {
   patient: P;
   diary?: boolean;
   inSlide?: boolean;
   diaryBalanceProgress?: boolean;
+  /** Gráfico dentro do `DiaryWeightCard`, sem borda/card próprio. */
+  embedded?: boolean;
 }) {
   const { data: goal } = useGoal(patient.id);
   const { data: logs = [] } = useLogs(patient.id);
@@ -329,52 +335,62 @@ export function WeightChart({
   const axisText = diary
     ? { fill: "var(--wc-text)", fontSize: 14, fontFamily: "Work Sans, sans-serif" }
     : undefined;
+  const title = (
+    <h2
+      className={cn(
+        "flex items-center gap-2 font-display font-semibold",
+        diary ? (embedded ? "text-xl font-medium text-[#191919] dark:text-[#F5F1E8] sm:text-2xl" : "text-2xl font-medium text-[#191919] dark:text-[#F5F1E8]") : "text-lg",
+      )}
+    >
+      {!diary && <Scale className="h-5 w-5 text-primary" />}
+      Progressão do peso
+    </h2>
+  );
+  const body =
+    data.length === 0 ? (
+      <p className={cn("text-sm", diary ? "text-base text-[#4e5e59] dark:text-[#965d52]" : "text-muted-foreground")}>
+        Nenhum registro de peso ainda.
+      </p>
+    ) : (
+      <div className={cn("min-w-0 w-full max-w-full", diary ? "h-72 sm:h-80" : "h-64")}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data}>
+            <CartesianGrid
+              strokeDasharray={diary ? undefined : "3 3"}
+              stroke={diary ? "var(--wc-grid)" : "hsl(var(--border))"}
+              strokeLinecap={diary ? "round" : undefined}
+            />
+            <XAxis dataKey="data" fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} tickLine={diary ? { stroke: "var(--wc-axis)" } : undefined} />
+            <YAxis domain={["auto", "auto"]} fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} width={diary ? 54 : undefined} />
+            <Tooltip contentStyle={{ background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)" }} labelStyle={{ color: "var(--popover-foreground)" }} />
+            <Legend />
+            <Line type="monotone" dataKey="Peso" stroke={diary ? "var(--wc-bar)" : "var(--primary)"} strokeWidth={2} connectNulls />
+            {weekly != null && (
+              <Line type="monotone" dataKey="Meta" stroke={diary ? "var(--wc-goal)" : "var(--accent)"} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls />
+            )}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    );
+  if (embedded) {
+    return (
+      <div className={cn("min-w-0 space-y-3 border-t border-[#4e5e59]/40 pt-5 mt-5 dark:border-[#51322c]/70", diaryWeightChartVars)}>
+        {title}
+        {body}
+      </div>
+    );
+  }
   return (
     <section
       className={cn(
         "space-y-3",
         diary
-          ? cn(
-              inSlide ? "mt-0" : "mt-6",
-              "rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-6 sm:p-7 [--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#F25830] [--wc-grid:rgba(78,94,89,0.6)] [--wc-text:#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#F5F1E8] dark:[--wc-grid:rgba(81,50,44,0.6)] dark:[--wc-text:#F25830]",
-            )
+          ? cn(inSlide ? "mt-0" : "mt-6", "rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-6 sm:p-7 dark:border-[#51322c] dark:bg-[#2b2b2b]", diaryWeightChartVars)
           : "rounded-lg border p-4",
       )}
     >
-      <h2
-        className={cn(
-          "flex items-center gap-2 font-display font-semibold",
-          diary ? "text-2xl font-medium text-[#191919] dark:text-[#F5F1E8]" : "text-lg",
-        )}
-      >
-        {!diary && <Scale className="h-5 w-5 text-primary" />}
-        Progressão do peso
-      </h2>
-      {data.length === 0 ? (
-        <p className={cn("text-sm", diary ? "text-base text-[#4e5e59] dark:text-[#965d52]" : "text-muted-foreground")}>
-          Nenhum registro de peso ainda.
-        </p>
-      ) : (
-        <div className={diary ? "h-72 sm:h-80" : "h-64"}>
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data}>
-              <CartesianGrid
-                strokeDasharray={diary ? undefined : "3 3"}
-                stroke={diary ? "var(--wc-grid)" : "hsl(var(--border))"}
-                strokeLinecap={diary ? "round" : undefined}
-              />
-              <XAxis dataKey="data" fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} tickLine={diary ? { stroke: "var(--wc-axis)" } : undefined} />
-              <YAxis domain={["auto", "auto"]} fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} width={diary ? 54 : undefined} />
-              <Tooltip contentStyle={{ background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)" }} labelStyle={{ color: "var(--popover-foreground)" }} />
-              <Legend />
-              <Line type="monotone" dataKey="Peso" stroke={diary ? "var(--wc-bar)" : "var(--primary)"} strokeWidth={2} connectNulls />
-              {weekly != null && (
-                <Line type="monotone" dataKey="Meta" stroke={diary ? "var(--wc-goal)" : "var(--accent)"} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls />
-              )}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      )}
+      {title}
+      {body}
     </section>
   );
 }
