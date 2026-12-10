@@ -562,6 +562,38 @@ function diaryGuidelinePill(active: boolean) {
   return cn("h-10 flex-1 rounded-full font-sans text-sm font-normal transition-colors", active ? diaryPillActive : diaryPillIdle);
 }
 
+export function DiaryPesoMetasCard({
+  patientId,
+  date,
+  serviceType,
+  diet,
+  consumedToday,
+  mealsCount,
+  todayWaterMl,
+  waterGoalMl,
+  weightKg,
+  weightGoals,
+}: DiaryPatientMetasInput) {
+  return (
+    <DiaryCollapsiblePanel title="Metas" panelId="peso-metas" defaultOpen>
+      <div data-tour="metas-card">
+        <DiaryMetasPanel
+          patientId={patientId}
+          date={date}
+          serviceType={serviceType}
+          diet={diet ?? {}}
+          consumedToday={consumedToday}
+          mealsCount={mealsCount}
+          todayWaterMl={todayWaterMl}
+          waterGoalMl={waterGoalMl}
+          weightKg={weightKg}
+          weightGoals={weightGoals}
+        />
+      </div>
+    </DiaryCollapsiblePanel>
+  );
+}
+
 export function DiaryPesoDiretrizesCard({ diet }: { diet: DiaryDietGuidelines }) {
   const [mode, setMode] = useState<"dieta" | "treino">("dieta");
   const fetchTreino = useServerFn(getPatientTrainingGuidelineItems);
@@ -838,8 +870,7 @@ export function DiaryStudentPanels({
   return (
     <div className="space-y-3">
       <DiaryCollapsiblePanel title="Metas" panelId="metas">
-        <div data-tour="metas-card">
-          <DiaryMetasPanel
+        <DiaryMetasPanel
             patientId={patientId}
             date={date}
             serviceType={serviceType}
@@ -851,7 +882,6 @@ export function DiaryStudentPanels({
             weightKg={weightKg}
             weightGoals={weightGoals}
           />
-        </div>
       </DiaryCollapsiblePanel>
       <DiaryCollapsiblePanel title="Diretrizes" panelId="diretrizes">
         <DiaryDiretrizesBody diet={diet} />
