@@ -23,6 +23,7 @@ import { fmt, macrosFor, sumMacros, type Macros } from "@/lib/nutrition";
 import { SubstituteDialog } from "@/components/SubstituteDialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { supabase } from "@/integrations/supabase/client";
+import { WeightChart } from "@/components/WeightTracking";
 import { DiaryHistoryCalendar } from "@/components/DiaryHistoryCalendar";
 import { DiaryPesoDiretrizesCard, DiaryPesoMetasCard, DiaryPesoProgressaoCard, DiaryStudentPanels, DiaryWeightCard, ExtraMealLogs, FullDietToggle, HydrationCard, MealCheckIn, OtherDrinksCard, SummaryPanel, WaterQuickAmountEditor, WeeklyMetasCard, WorkoutSection, useDayLogs } from "@/components/DiaryWidgets";
 import { dailyBaseGoal, diaryTargets, dayMonthLabel, relativeDayLabel, toISODate, waterGoalMl } from "@/lib/diary";
@@ -300,6 +301,9 @@ function Today() {
       {showFixedDiaryPanels && (
         <div className="space-y-3">
           <DiaryWeightCard patientId={patient.id} />
+          {hidePesoDuplicateFixedPanels && (
+            <WeightChart patient={patient} diary inSlide />
+          )}
           {!hidePesoDuplicateFixedPanels && (
             <DiaryStudentPanels
               patientId={patient.id}
