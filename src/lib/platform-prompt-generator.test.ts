@@ -18,6 +18,30 @@ describe("buildDiaryPrompt", () => {
     expect(text).toContain("## Restrição negativa");
   });
 
+  it("inclui referência visual quando há print ou foco", () => {
+    const withFocus = buildDiaryPrompt({
+      appId: "nutricao",
+      screenId: "diario",
+      blockId: "agua",
+      taskTypeId: "novo-recurso",
+      description: "Novo card.",
+      visualReferenceFocus: "botão Próximo cortado na base",
+    });
+    expect(withFocus).toContain("## Referência visual");
+    expect(withFocus).toContain("Foco no print: botão Próximo cortado na base");
+
+    const withImage = buildDiaryPrompt({
+      appId: "nutricao",
+      screenId: "diario",
+      blockId: "agua",
+      taskTypeId: "ajuste-visual",
+      description: "Ajuste.",
+      hasVisualReference: true,
+    });
+    expect(withImage).toContain("## Referência visual");
+    expect(withImage).not.toContain("Foco no print:");
+  });
+
   it("adiciona nota quando o app é Treino", () => {
     const text = buildDiaryPrompt({
       appId: "treino",

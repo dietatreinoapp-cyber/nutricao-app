@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,11 +24,43 @@ export function PlatformPromptGenerator() {
   const [blockId, setBlockId] = useState<PromptDiaryBlockId>("topo-fixo");
   const [taskTypeId, setTaskTypeId] = useState<PromptTaskTypeId>("ajuste-visual");
   const [description, setDescription] = useState("");
+  const [printPreview, setPrintPreview] = useState<string | null>(null);
+  const [printFocus, setPrintFocus] = useState("");
   const [copied, setCopied] = useState(false);
+  const printObjectUrlRef = useRef<string | null>(null);
+  const printInputRef = useRef<HTMLInputElement>(null);
+
+  const attachPrintFile = (file: File | null | undefined) => {
+    if (!file?.type.startsWith("image/")) return;
+    if (printObjectUrlRef.current) URL.revokeObjectURL(printObjectUrlRef.current);
+    const url = URL.createObjectURL(file);
+    printObjectUrlRef.current = url;
+    setPrintPreview(url);
+  };
+
+  const removePrint = () => {
+    if (printObjectUrlRef.current) URL.revokeObjectURL(printObjectUrlRef.current);
+    printObjectUrlRef.current = null;
+    setPrintPreview(null);
+    if (printInputRef.current) printInputRef.current.value = "";
+  };
+
+  useEffect(() => () => {
+    if (printObjectUrlRef.current) URL.revokeObjectURL(printObjectUrlRef.current);
+  }, []);
 
   const prompt = useMemo(
-    () => buildDiaryPrompt({ appId, screenId, blockId, taskTypeId, description }),
-    [appId, screenId, blockId, taskTypeId, description],
+    () =>
+      buildDiaryPrompt({
+        appId,
+        screenId,
+        blockId,
+        taskTypeId,
+        description,
+        hasVisualReference: !!printPreview,
+        visualReferenceFocus: printFocus,
+      }),
+    [appId, screenId, blockId, taskTypeId, description, printPreview, printFocus],
   );
 
   const copy = async () => {
@@ -123,6 +156,72 @@ export function PlatformPromptGenerator() {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
+        </div>
+
+        <div className="space-y-3 sm:col-span-2">
+          <Label>Print de referência (opcional)</Label>
+          <input
+            ref={printInputRef}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={(e) => {
+              attachPrintFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          {!printPreview ? (
+            <div
+              role="button"
+              tabIndex={0}
+              className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-muted-foreground/40 bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground transition-colors hover:border-muted-foreground/60 hover:bg-muted/30"
+              onClick={() => printInputRef.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  printInputRef.current?.click();
+                }
+              }}
+              onPaste={(e) => {
+                const file = [...e.clipboardData.items]
+                  .find((item) => item.type.startsWith("image/"))
+                  ?.getAsFile();
+                if (file) {
+                  e.preventDefault();
+                  attachPrintFile(file);
+                }
+              }}
+            >
+              <ImagePlus className="h-8 w-8 opacity-60" aria-hidden />
+              <p>Cole com Ctrl+V ou clique para escolher uma imagem</p>
+              <p className="text-xs">Fica só neste navegador; não é enviada ao servidor</p>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-start gap-3">
+              <figure className="relative">
+                <img src={printPreview} alt="Print de referência anexado" className="max-h-40 rounded-lg border object-contain" />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="secondary"
+                  className="absolute -right-2 -top-2 h-8 w-8 rounded-full shadow"
+                  aria-label="Remover print"
+                  onClick={removePrint}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </figure>
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="prompt-print-focus">O que observar no print (opcional)</Label>
+            <Input
+              id="prompt-print-focus"
+              placeholder='Ex.: botão "Próximo" cortado na base'
+              value={printFocus}
+              onChange={(e) => setPrintFocus(e.target.value)}
+            />
+          </div>
         </div>
       </div>
 
