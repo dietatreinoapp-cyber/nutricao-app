@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { billableMinutes, importedWorkoutMet, workoutKcal } from "@/lib/diary";
+import { billableMinutes, importedWorkoutMetFromSession, workoutKcal } from "@/lib/diary";
 
 const Item = z.object({
   activity: z.string().trim().min(1).max(100),
@@ -90,7 +90,7 @@ export const Route = createFileRoute("/api/public/workouts")({
             if (r.logged_on <= date) w = Number(r.weight_kg);
             else break;
           }
-          if (!w && weights?.[0]) w = Number(weights[0].weight_kg);
+          if (!w && weights?.length) w = Number(weights[weights.length - 1]!.weight_kg);
           return w;
         };
 
@@ -99,7 +99,7 @@ export const Route = createFileRoute("/api/public/workouts")({
         let saved = 0,
           skipped = 0;
         for (const b of items) {
-          const met = importedWorkoutMet(b.activity, b.met);
+          const met = importedWorkoutMetFromSession(b.activity, b.met, b.details);
           const weight = weightOn(b.date);
           if (!met || !weight) {
             skipped++;

@@ -86,6 +86,9 @@ const ACTIVITY_ALIASES: Record<string, string> = {
   lutas: "Lutas",
   boxe: "Lutas",
   "muay thai": "Lutas",
+  musculacao: "Musculação",
+  "treino de forca": "Musculação",
+  "treino de força": "Musculação",
 };
 export const metFor = (activity: string) => {
   const normalized = norm(activity);
@@ -96,6 +99,19 @@ export const metFor = (activity: string) => {
 /** The official table overrides outdated METs sent by the training app. */
 export const importedWorkoutMet = (activity: string, suppliedMet?: number) =>
   metFor(activity) ?? (suppliedMet != null && Number.isFinite(suppliedMet) && suppliedMet > 0 && suppliedMet <= 30 ? suppliedMet : null);
+
+type WorkoutImportDetails = {
+  kind?: "cardio" | "strength";
+  exercises?: unknown[];
+} | null | undefined;
+
+/** Webhook/import from the training app: infer musculação when details carry strength data. */
+export function importedWorkoutMetFromSession(activity: string, suppliedMet?: number, details?: WorkoutImportDetails) {
+  const direct = importedWorkoutMet(activity, suppliedMet);
+  if (direct) return direct;
+  if (details?.kind === "strength" || (details?.exercises?.length ?? 0) > 0) return metFor("Musculação");
+  return null;
+}
 
 /** kcal = MET × peso (kg) × minutos / 60 */
 export const workoutKcal = (met: number, weightKg: number, minutes: number) => (met * weightKg * minutes) / 60;
