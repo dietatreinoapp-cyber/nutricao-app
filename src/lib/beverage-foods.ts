@@ -13,6 +13,16 @@ export function isBeverageFoodName(name: string): boolean {
   return false;
 }
 
+/** Favorites first, then alphabetical (picker/search in Outras bebidas). */
+export function sortFoodsFavoritesFirst<T extends { id: string; name: string }>(foods: T[], favoriteIds: ReadonlySet<string>) {
+  return [...foods].sort((a, b) => {
+    const aFav = favoriteIds.has(a.id);
+    const bFav = favoriteIds.has(b.id);
+    if (aFav !== bFav) return aFav ? -1 : 1;
+    return a.name.localeCompare(b.name, "pt-BR");
+  });
+}
+
 export function isPlainWaterName(name: string): boolean {
   const n = name.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   return n === "agua" || n === "água" || /^agua\s*,?\s*/.test(n) && n.includes("mineral");

@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { householdMeasures } from "@/lib/household-measures";
 import { BadgeCheck, Camera, Check, ChevronDown, Loader2, Mic, Square, SquarePen, Droplets, Dumbbell, NotebookPen, Plus, Search, Star, Trash2, Undo2, X } from "lucide-react";
 import { fetchAllFoods } from "@/lib/foods-api";
-import { isBeverageFoodName, isPlainWaterName } from "@/lib/beverage-foods";
+import { isBeverageFoodName, isPlainWaterName, sortFoodsFavoritesFirst } from "@/lib/beverage-foods";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +29,7 @@ import {
   type DiaryMetaStatus,
   type DiaryPatientMeta,
 } from "@/lib/monitoring";
-import { foodFromLogItem, recipeToLogItems, toLogItems, withRecipe, type Food, type LogItem, type MealLog, type PlanItem, type RecipeInfo, type RecipeOption } from "@/lib/diary-log";
+import { foodFromLogItem, isOtherDrinkLog, OTHER_DRINK_LOG_SOURCE, recipeToLogItems, toLogItems, withRecipe, type Food, type LogItem, type MealLog, type PlanItem, type RecipeInfo, type RecipeOption } from "@/lib/diary-log";
 import { PatientMealOptions, type SnackLink } from "@/components/PatientMealOptions";
 import { SubstituteDialog } from "@/components/SubstituteDialog";
 import { RecipeContribution } from "@/components/RecipeContribution";
@@ -1734,7 +1734,7 @@ function CustomLog({ patientId, onSave, planned = [], label = "Registro personal
 
 export function ExtraMealLogs({ patientId, date, logs }: { patientId: string; date: string; logs: MealLog[] }) {
   const refresh = useRefresh(patientId, date);
-  const extras = logs.filter((log) => !log.meal_id);
+  const extras = logs.filter((log) => !log.meal_id && !isOtherDrinkLog(log));
   const [drafting, setDrafting] = useState(false);
   const add = async (items: LogItem[]) => {
     const total = sumMacros(items);
@@ -2052,7 +2052,6 @@ async function upsertJournal(patientId: string, date: string, patch: Record<stri
   if (error) throw error;
 }
 
-const OTHER_DRINK_SOURCE = "other_drink";
 type DrinkFood = { id: string; name: string; kcal: number; carbs: number; protein: number; fat: number; fiber: number };
 
 function drinkFieldBox(className?: string) {
@@ -2075,11 +2074,13 @@ function OtherDrinksBeveragePicker({
   value,
   onChange,
   triggerClassName,
+  favoriteIds,
 }: {
   options: DrinkFood[];
   value: string;
   onChange: (id: string) => void;
   triggerClassName?: string;
+  favoriteIds: ReadonlySet<string>;
 }) {
   const [open, setOpen] = useState(false);
   const selected = options.find((f) => f.id === value);
@@ -2125,7 +2126,14 @@ function OtherDrinksBeveragePicker({
                     setOpen(false);
                   }}
                 >
-                  {f.name}
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                    {favoriteIds.has(f.id) ? (
+                      <Star className="h-4 w-4 shrink-0 fill-current text-[#1D473B] dark:text-[#F25830]" aria-hidden />
+                    ) : (
+                      <span className="h-4 w-4 shrink-0" aria-hidden />
+                    )}
+                    <span className="truncate">{f.name}</span>
+                  </span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -2140,10 +2148,12 @@ function OtherDrinksSearchDialog({
   open,
   onOpenChange,
   onPick,
+  favoriteIds,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPick: (food: DrinkFood) => void;
+  favoriteIds: ReadonlySet<string>;
 }) {
   const [q, setQ] = useState("");
   const viewportStyle = useKeyboardViewport(open);
@@ -2153,11 +2163,12 @@ function OtherDrinksSearchDialog({
     enabled: open,
   });
   const term = q.trim().toLowerCase();
-  const list = foods
-    .filter((f) => isBeverageFoodName(f.name) && !isPlainWaterName(f.name))
-    .filter((f) => !term || f.name.toLowerCase().includes(term))
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .slice(0, 50);
+  const list = sortFoodsFavoritesFirst(
+    foods
+      .filter((f) => isBeverageFoodName(f.name) && !isPlainWaterName(f.name))
+      .filter((f) => !term || f.name.toLowerCase().includes(term)),
+    favoriteIds,
+  ).slice(0, 50);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -2190,8 +2201,15 @@ function OtherDrinksSearchDialog({
                   setQ("");
                 }}
               >
-                <span>{f.name}</span>
-                <span className="text-[#F25830] dark:text-[#337d68]">{fmt(Number(f.kcal), 0)} kcal/100ml</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  {favoriteIds.has(f.id) ? (
+                    <Star className="h-4 w-4 shrink-0 fill-current text-[#1D473B] dark:text-[#F25830]" aria-hidden />
+                  ) : (
+                    <span className="h-4 w-4 shrink-0" aria-hidden />
+                  )}
+                  <span className="truncate">{f.name}</span>
+                </span>
+                <span className="shrink-0 text-[#F25830] dark:text-[#337d68]">{fmt(Number(f.kcal), 0)} kcal/100ml</span>
               </button>
             </li>
           ))}
@@ -2204,7 +2222,7 @@ function OtherDrinksSearchDialog({
 export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; date: string; logs: MealLog[] }) {
   const refresh = useRefresh(patientId, date);
   const qc = useQueryClient();
-  const drinkLogs = logs.filter((log) => log.source === OTHER_DRINK_SOURCE);
+  const drinkLogs = logs.filter((log) => isOtherDrinkLog(log));
   const [draftFoodId, setDraftFoodId] = useState("");
   const [draftMl, setDraftMl] = useState("");
   const [rowMl, setRowMl] = useState<Record<string, string>>({});
@@ -2299,7 +2317,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
         log_date: date,
         meal_id: null,
         meal_name: food.name,
-        source: OTHER_DRINK_SOURCE,
+        source: OTHER_DRINK_LOG_SOURCE,
         items: [item],
         ...macros,
       });
@@ -2351,11 +2369,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
     }
   };
 
-  const selectOptions = useMemo(() => {
-    const fav = beverages.filter((f) => favoriteSet.has(f.id));
-    const rest = beverages.filter((f) => !favoriteSet.has(f.id));
-    return [...fav, ...rest];
-  }, [beverages, favoriteSet]);
+  const selectOptions = useMemo(() => sortFoodsFavoritesFirst(beverages, favoriteSet), [beverages, favoriteSet]);
 
   const renderDrinkRow = (row: (typeof rows)[number]) => {
     const qtyMuted = row.favorite && row.ml <= 0;
@@ -2403,7 +2417,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
       {rows.length > 0 && <ul className={otherDrinkListClass}>{rows.map(renderDrinkRow)}</ul>}
 
       <div className={cn("flex flex-wrap items-center gap-2", rows.length ? "mt-4" : "mt-4")}>
-        <OtherDrinksBeveragePicker options={selectOptions} value={draftFoodId} onChange={setDraftFoodId} />
+        <OtherDrinksBeveragePicker options={selectOptions} value={draftFoodId} onChange={setDraftFoodId} favoriteIds={favoriteSet} />
         <input
           aria-label="Quantidade em ml"
           inputMode="numeric"
@@ -2431,6 +2445,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
       <OtherDrinksSearchDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
+        favoriteIds={favoriteSet}
         onPick={(food) => {
           setDraftFoodId(food.id);
         }}
