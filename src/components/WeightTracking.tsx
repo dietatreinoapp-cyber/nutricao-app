@@ -286,7 +286,86 @@ function buildWeightProgressInputs(logs: Log[], goal: Goal | undefined): DiaryPr
 }
 
 const diaryWeightChartVars =
-  "[--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#F25830] [--wc-grid:rgba(78,94,89,0.6)] [--wc-text:#1D473B] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#F5F1E8] dark:[--wc-grid:rgba(81,50,44,0.6)] dark:[--wc-text:#F25830]";
+  "[--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#F25830] [--wc-grid:rgba(78,94,89,0.28)] [--wc-text:#1D473B] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#F5F1E8] dark:[--wc-grid:rgba(81,50,44,0.32)] dark:[--wc-text:#F25830]";
+
+type WeightChartRow = { data: string; Peso?: number; Meta?: number; latestPeso?: boolean };
+
+const KG_STEP = 2;
+
+function weightChartNumbers(rows: WeightChartRow[]) {
+  const nums: number[] = [];
+  for (const row of rows) {
+    if (row.Peso != null && Number.isFinite(row.Peso)) nums.push(row.Peso);
+    if (row.Meta != null && Number.isFinite(row.Meta)) nums.push(row.Meta);
+  }
+  return nums;
+}
+
+function weightChartYDomain(nums: number[]) {
+  if (!nums.length) return [0, 100] as [number, number];
+  const min = Math.min(...nums);
+  const max = Math.max(...nums);
+  const pad = KG_STEP;
+  let lo = Math.floor((min - pad) / KG_STEP) * KG_STEP;
+  let hi = Math.ceil((max + pad) / KG_STEP) * KG_STEP;
+  if (hi - lo < KG_STEP * 3) hi = lo + KG_STEP * 3;
+  return [lo, hi] as [number, number];
+}
+
+function weightChartYTicks([lo, hi]: [number, number]) {
+  const out: number[] = [];
+  for (let v = lo; v <= hi; v += KG_STEP) out.push(v);
+  return out;
+}
+
+function weightChartXTicks(rows: WeightChartRow[], maxTicks = 5) {
+  if (rows.length <= maxTicks) return rows.map((r) => r.data);
+  const picks = new Set<number>();
+  for (let i = 0; i < maxTicks; i += 1) {
+    picks.add(Math.round((i * (rows.length - 1)) / (maxTicks - 1)));
+  }
+  return [...picks].sort((a, b) => a - b).map((i) => rows[i]!.data);
+}
+
+function DiaryWeightChartTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: { name: string; value: number; color: string }[];
+  label?: string;
+}) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="max-w-[9rem] rounded-md border border-[#4e5e59]/50 bg-[#fdfbf8] px-2 py-1.5 font-sans text-[11px] leading-snug text-[#191919] shadow-sm dark:border-[#51322c] dark:bg-[#2b2b2b] dark:text-[#F5F1E8]">
+      <p className="font-medium tabular-nums">{label}</p>
+      {payload
+        .filter((p) => p.value != null && Number.isFinite(Number(p.value)))
+        .map((p) => (
+          <p key={p.name} className="tabular-nums" style={{ color: p.color }}>
+            {p.name}: {Number(p.value).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} kg
+          </p>
+        ))}
+    </div>
+  );
+}
+
+function diaryPesoDot(props: { cx?: number; cy?: number; payload?: WeightChartRow; value?: number }) {
+  const { cx, cy, payload, value } = props;
+  if (value == null || cx == null || cy == null) return null;
+  const latest = payload?.latestPeso;
+  if (latest) {
+    return <circle cx={cx} cy={cy} r={5} fill="var(--wc-bar)" stroke="#fdfbf8" strokeWidth={2} />;
+  }
+  return <circle cx={cx} cy={cy} r={4} fill="#fdfbf8" stroke="var(--wc-bar)" strokeWidth={2} />;
+}
+
+function diaryMetaDot(props: { cx?: number; cy?: number; index?: number; value?: number; lastIndex: number }) {
+  const { cx, cy, index, value, lastIndex } = props;
+  if (value == null || cx == null || cy == null || index !== lastIndex) return null;
+  return <circle cx={cx} cy={cy} r={4} fill="var(--wc-goal)" stroke="#fdfbf8" strokeWidth={1.5} />;
+}
 
 export function WeightChart({
   patient,
@@ -336,8 +415,15 @@ export function WeightChart({
   const weekly = goal?.weight_goal_weekly_kg;
   const baseDate = goal?.weight_goal_start_date ?? validLogs[0]?.logged_on;
   const baseKg = goal?.weight_goal_start_kg ?? validLogs[0]?.weight_kg;
-  const byDate = new Map<string, { data: string; Peso?: number; Meta?: number }>();
-  for (const l of validLogs) byDate.set(l.logged_on, { data: br(l.logged_on).slice(0, 5), Peso: Number(l.weight_kg) });
+  const latestPesoOn = validLogs[validLogs.length - 1]?.logged_on;
+  const byDate = new Map<string, WeightChartRow>();
+  for (const l of validLogs) {
+    byDate.set(l.logged_on, {
+      data: br(l.logged_on).slice(0, 5),
+      Peso: Number(l.weight_kg),
+      latestPeso: l.logged_on === latestPesoOn,
+    });
+  }
   if (weekly != null && baseDate && baseKg != null && validLogs.length > 0) {
     const start = new Date(`${baseDate}T12:00:00`).getTime();
     const lastLog = new Date(`${validLogs[validLogs.length - 1]!.logged_on}T12:00:00`).getTime();
@@ -357,6 +443,13 @@ export function WeightChart({
   }
   const data = [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v);
   const hasPeso = data.some((row) => row.Peso != null && Number.isFinite(row.Peso));
+  const diaryScale =
+    diary && hasPeso
+      ? (() => {
+          const domain = weightChartYDomain(weightChartNumbers(data));
+          return { domain, yTicks: weightChartYTicks(domain), xTicks: weightChartXTicks(data) };
+        })()
+      : null;
   const axisText = diary
     ? { fill: "var(--wc-text)", fontSize: 14, fontFamily: "Work Sans, sans-serif" }
     : undefined;
@@ -383,29 +476,78 @@ export function WeightChart({
         Nenhum registro de peso ainda.
       </p>
     ) : (
-      <div className={cn("min-w-0 w-full max-w-full", diary ? "h-72 sm:h-80" : "h-64")}>
-        <ResponsiveContainer width="100%" height={diary ? 320 : 256} minWidth={0}>
-          <LineChart data={data}>
+      <div className={cn("min-w-0 w-full max-w-full", diary ? "h-[19rem] sm:h-[21rem]" : "h-64")}>
+        <ResponsiveContainer width="100%" height={diary ? 336 : 256} minWidth={0}>
+          <LineChart data={data} margin={diary ? { top: 8, right: 12, left: 4, bottom: 28 } : undefined}>
             <CartesianGrid
               strokeDasharray={diary ? undefined : "3 3"}
               stroke={diary ? "var(--wc-grid)" : "var(--border)"}
               strokeLinecap={diary ? "round" : undefined}
+              vertical={diary}
+              horizontal={diary}
             />
             <XAxis
               dataKey="data"
-              fontSize={diary ? 14 : 12}
+              fontSize={diary ? 13 : 12}
               tick={axisText}
               stroke={diary ? "var(--wc-axis)" : "var(--muted-foreground)"}
               tickLine={diary ? { stroke: "var(--wc-axis)" } : undefined}
-              minTickGap={diary ? 20 : 8}
-              interval={diary ? "preserveStartEnd" : 0}
+              minTickGap={diary ? 24 : 8}
+              interval={diary ? 0 : 0}
+              ticks={diary && diaryScale ? diaryScale.xTicks : undefined}
+              tickMargin={diary ? 8 : 4}
             />
-            <YAxis domain={["auto", "auto"]} fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : "var(--muted-foreground)"} width={diary ? 54 : 48} />
-            <Tooltip contentStyle={{ background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)" }} labelStyle={{ color: "var(--popover-foreground)" }} />
-            <Legend />
-            <Line type="monotone" dataKey="Peso" stroke={diary ? "var(--wc-bar)" : "var(--chart-2)"} strokeWidth={2} connectNulls dot={{ r: 3 }} />
+            <YAxis
+              domain={diary && diaryScale ? diaryScale.domain : ["auto", "auto"]}
+              ticks={diary && diaryScale ? diaryScale.yTicks : undefined}
+              tickFormatter={diary ? (v) => `${v} kg` : undefined}
+              fontSize={diary ? 13 : 12}
+              tick={axisText}
+              stroke={diary ? "var(--wc-axis)" : "var(--muted-foreground)"}
+              width={diary ? 58 : 48}
+              tickMargin={diary ? 6 : 4}
+            />
+            <Tooltip
+              offset={diary ? 16 : undefined}
+              allowEscapeViewBox={diary ? { x: true, y: true } : undefined}
+              wrapperStyle={diary ? { outline: "none", zIndex: 2 } : undefined}
+              content={diary ? <DiaryWeightChartTooltip /> : undefined}
+              contentStyle={
+                diary
+                  ? undefined
+                  : { background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)" }
+              }
+              labelStyle={diary ? undefined : { color: "var(--popover-foreground)" }}
+            />
+            <Legend
+              verticalAlign={diary ? "bottom" : "top"}
+              align={diary ? "center" : "center"}
+              wrapperStyle={
+                diary
+                  ? { paddingTop: 12, fontSize: 13, fontFamily: "Work Sans, sans-serif", lineHeight: 1.2 }
+                  : undefined
+              }
+            />
+            <Line
+              type="monotone"
+              dataKey="Peso"
+              stroke={diary ? "var(--wc-bar)" : "var(--chart-2)"}
+              strokeWidth={diary ? 2.5 : 2}
+              connectNulls
+              dot={diary ? diaryPesoDot : { r: 3 }}
+              activeDot={diary ? { r: 6, fill: "var(--wc-bar)", stroke: "#fdfbf8", strokeWidth: 2 } : undefined}
+            />
             {weekly != null && (
-              <Line type="monotone" dataKey="Meta" stroke={diary ? "var(--wc-goal)" : "var(--chart-1)"} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls />
+              <Line
+                type="monotone"
+                dataKey="Meta"
+                stroke={diary ? "var(--wc-goal)" : "var(--chart-1)"}
+                strokeWidth={diary ? 2 : 2}
+                strokeDasharray={diary ? "6 4" : "5 5"}
+                dot={diary ? (props) => diaryMetaDot({ ...props, lastIndex: data.length - 1 }) : false}
+                connectNulls
+                activeDot={false}
+              />
             )}
           </LineChart>
         </ResponsiveContainer>
