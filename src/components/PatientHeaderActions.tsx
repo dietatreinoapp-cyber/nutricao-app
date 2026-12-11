@@ -1,7 +1,8 @@
 import { Bell, HelpCircle, Link2, LogOut, Settings, SlidersHorizontal, UserRound } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { AccountSection, HelpSection } from "@/components/PatientSettingsSections";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -21,7 +22,7 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
-  const { tourActive } = usePatientTour();
+  const { tourActive, setSettingsSheetOpen } = usePatientTour();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const fetchNotices = useServerFn(getPatientNotices);
@@ -38,6 +39,10 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
     onError: () => toast.error("Não foi possível limpar as notificações."),
   });
   const canClearViewed = readNoticesToClear(notices).length > 0;
+  useEffect(() => {
+    setSettingsSheetOpen(settingsOpen);
+    return () => setSettingsSheetOpen(false);
+  }, [settingsOpen, setSettingsSheetOpen]);
   const activate = async (notice: PatientNotice) => {
     if (!notice.read_at) {
       try { await read.mutateAsync({ data: { id: notice.id } }); } catch { return; }
@@ -80,11 +85,14 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
         }}
       >
         <SheetTrigger asChild>
-          <button type="button" aria-label="Configurações" className={iconBtn}><Settings className="h-6 w-6" strokeWidth={1.6} /></button>
+          <button type="button" data-tour="patient-settings" aria-label="Configurações" className={iconBtn}><Settings className="h-6 w-6" strokeWidth={1.6} /></button>
         </SheetTrigger>
         <SheetContent
           side="right"
-          className="w-80 overflow-y-auto"
+          className={cn(
+            "w-80 overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+            settingsOpen && tourActive && "z-[90]",
+          )}
           onInteractOutside={(e) => {
             if (tourActive || pushBusy) e.preventDefault();
           }}
@@ -92,7 +100,7 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
             if (tourActive || pushBusy) e.preventDefault();
           }}
           onFocusOutside={(e) => {
-            if (tourActive || pushBusy) e.preventDefault();
+            if (pushBusy) e.preventDefault();
           }}
         >
           <SheetHeader><SheetTitle className="font-display">Configurações</SheetTitle></SheetHeader>
