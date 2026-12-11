@@ -219,8 +219,8 @@ function Today() {
                     )}
                   />
                 </div>
-                <OtherDrinksCard patientId={patient.id} date={iso} logs={meals} />
                 {pagination}
+                <OtherDrinksCard patientId={patient.id} date={iso} logs={meals} />
               </div>
             ),
           },
