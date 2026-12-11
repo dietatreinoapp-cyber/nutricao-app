@@ -92,3 +92,24 @@ export function waterMonthTickStep(chartWidth: number) {
   if (chartWidth < 650) return 2;
   return 1;
 }
+
+const WATER_CHART_Y_STEP_ML = 1000;
+const WATER_CHART_Y_DEFAULT_MAX_ML = 5000;
+
+/** Y-axis top for the water history chart (at least 5 L, extended in 1 L steps when needed). */
+export function waterChartYMaxMl(peakMl: number) {
+  const roundedPeak = Math.ceil(Math.max(0, peakMl) / WATER_CHART_Y_STEP_ML) * WATER_CHART_Y_STEP_ML;
+  return Math.max(WATER_CHART_Y_DEFAULT_MAX_ML, roundedPeak);
+}
+
+export function waterChartYTicks(maxMl: number) {
+  const top = waterChartYMaxMl(maxMl);
+  const ticks: number[] = [];
+  for (let ml = 0; ml <= top; ml += WATER_CHART_Y_STEP_ML) ticks.push(ml);
+  return ticks;
+}
+
+/** Axis labels like "1.000 ml" (pt-BR thousands). */
+export function formatWaterChartYTick(ml: number) {
+  return `${ml.toLocaleString("pt-BR")} ml`;
+}
