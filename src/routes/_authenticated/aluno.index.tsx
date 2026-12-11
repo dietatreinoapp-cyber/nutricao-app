@@ -3,7 +3,7 @@ import { OptionsCarousel } from "@/components/OptionsCarousel";
 import { createFileRoute } from "@tanstack/react-router";
 import { RichTextView } from "@/components/RichText";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { CalendarDays, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { ptBR } from "date-fns/locale";
@@ -26,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { DiaryHistoryCalendar } from "@/components/DiaryHistoryCalendar";
 import { DiaryPesoDiretrizesCard, DiaryPesoMetasCard, DiaryPesoProgressaoCard, DiaryStudentPanels, DiaryWeightCard, ExtraMealLogs, FullDietToggle, HydrationCard, MealCheckIn, OtherDrinksCard, SummaryPanel, WaterQuickAmountEditor, WeeklyMetasCard, WorkoutSection, useDayLogs } from "@/components/DiaryWidgets";
 import { dailyBaseGoal, diaryTargets, dayMonthLabel, relativeDayLabel, toISODate, waterGoalMl } from "@/lib/diary";
+import { warmPushServiceWorker } from "@/lib/push-client";
 import { PatientReminders } from "@/components/PatientReminders";
 import { WeeklyCheckin } from "@/components/WeeklyCheckin";
 import { groupClasses, orderByGroup } from "@/lib/food-groups";
@@ -99,6 +100,7 @@ function Today() {
     if (step.tab) setTab(step.tab);
   }, []);
   usePatientTourPrepareStep(prepareTourStep);
+  useEffect(() => { warmPushServiceWorker(); }, []);
   const diet = diets[sel] ?? diets[0] ?? null;
   const { data: patient } = useQuery({
     queryKey: ["my-patient"],
