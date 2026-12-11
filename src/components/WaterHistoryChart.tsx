@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bar, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
-import { buildWaterBars, waterMonthTickStep, type WaterHistoryMode } from "@/lib/water-history";
+import { buildWaterBars, formatWaterChartYTick, waterChartYMaxMl, waterChartYTicks, waterMonthTickStep, type WaterHistoryMode } from "@/lib/water-history";
 
 const db = supabase as any;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -38,11 +38,13 @@ export function WaterHistoryChart({ patientId, goal, footerAction }: { patientId
   const bars = buildWaterBars(data, mode, new Date(), monthStep);
   const ticks = bars.filter((b) => b.tick).map((b) => b.key);
   const labelOf = new Map(bars.map((b) => [b.key, b.label]));
-  const max = Math.max(goal, ...bars.map((b) => b.value));
+  const peakMl = Math.max(goal, ...bars.map((b) => b.value));
+  const yMax = waterChartYMaxMl(peakMl);
+  const yTicks = waterChartYTicks(peakMl);
   const axisText = { fill: "var(--wc-text)", fontSize: 12, fontFamily: "Work Sans, sans-serif" };
 
   return (
-    <section className="mt-6 rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-5 [--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#F25830] [--wc-grid:rgba(78,94,89,0.6)] [--wc-text:#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#F5F1E8] dark:[--wc-grid:rgba(81,50,44,0.6)] dark:[--wc-text:#F25830]">
+    <section className="mt-6 rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-5 [--wc-axis:#191919] [--wc-bar:#1D473B] [--wc-goal:#D4846A] [--wc-grid:rgba(78,94,89,0.14)] [--wc-text:#1D473B] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:[--wc-axis:#1D473B] dark:[--wc-bar:#F25830] dark:[--wc-goal:#C99585] dark:[--wc-grid:rgba(245,241,232,0.08)] dark:[--wc-text:#F25830]">
       <h2 className="font-display text-xl font-medium text-[#191919] dark:text-[#F5F1E8]">Histórico de ingestão de água</h2>
       <div className="mt-4 flex gap-3">
         {([["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"]] as const).map(([k, l]) => (
@@ -54,19 +56,28 @@ export function WaterHistoryChart({ patientId, goal, footerAction }: { patientId
       </div>
       <div ref={chartRef} className="mt-4 h-64">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={bars} margin={{ top: 8, right: 8, left: -8, bottom: 0 }} barCategoryGap="20%">
-            <CartesianGrid stroke="var(--wc-grid)" strokeLinecap="round" />
+          <ComposedChart data={bars} margin={{ top: 8, right: 8, left: 4, bottom: 0 }} barCategoryGap="12%" barGap={2}>
+            <CartesianGrid stroke="var(--wc-grid)" strokeLinecap="round" vertical horizontal />
             <XAxis dataKey="key" ticks={ticks} interval={0} tickFormatter={(k) => labelOf.get(k) ?? ""} tick={axisText} stroke="var(--wc-axis)" tickLine={{ stroke: "var(--wc-axis)" }} />
-            <YAxis domain={[0, Math.ceil((max * 1.1) / 500) * 500 || 3500]} tick={axisText} stroke="var(--wc-axis)" width={48} />
-            <Bar dataKey="value" fill="var(--wc-bar)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-            {goal > 0 && <ReferenceLine y={goal} stroke="var(--wc-goal)" strokeWidth={2} strokeLinecap="round" />}
+            <YAxis domain={[0, yMax]} ticks={yTicks} allowDecimals={false} tickFormatter={formatWaterChartYTick} tick={axisText} stroke="var(--wc-axis)" width={58} />
+            <Bar dataKey="value" fill="var(--wc-bar)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+            {goal > 0 && (
+              <ReferenceLine
+                y={goal}
+                stroke="var(--wc-goal)"
+                strokeWidth={1.5}
+                strokeDasharray="6 5"
+                strokeLinecap="round"
+                ifOverflow="extendDomain"
+              />
+            )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-6 font-sans text-sm">
         <span className="flex items-center gap-2 text-[#1D473B] dark:text-[#F25830]"><span className="h-4 w-4 rounded-md bg-[#1D473B] dark:bg-[#F25830]" />Consumido (ml)</span>
-        <span className="flex items-center gap-2 text-[#F25830] dark:text-[#F5F1E8]">
-          <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden><line x1="1" y1="5" x2="25" y2="5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><circle cx="13" cy="5" r="3" fill="var(--wc-bg,transparent)" stroke="currentColor" strokeWidth="1.5" /></svg>
+        <span className="flex items-center gap-2 text-[#D4846A] dark:text-[#C99585]">
+          <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden><line x1="1" y1="5" x2="25" y2="5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeDasharray="5 4" /></svg>
           Meta planejada
         </span>
         {footerAction && <span className="ml-auto flex justify-end">{footerAction}</span>}
