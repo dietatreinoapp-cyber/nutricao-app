@@ -188,7 +188,7 @@ export function DiaryHistoryCalendar({
 function HistoryBox({ title, children }: { title: string; children?: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#4e5e59] bg-[#fdfbf8] dark:border-[#51322c] dark:bg-[#2b2b2b]">
+    <div className="overflow-x-hidden overflow-y-visible rounded-2xl border border-[#4e5e59] bg-[#fdfbf8] dark:border-[#51322c] dark:bg-[#2b2b2b]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
