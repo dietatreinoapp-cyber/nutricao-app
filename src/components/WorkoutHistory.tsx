@@ -123,8 +123,11 @@ function ActivitySelect({
   );
 }
 
-/** Full visual viewport on small screens (Histórico slide scroll + iOS visualViewport). */
-function useMobileHistoryWorkoutDialogStyle(enabled: boolean): CSSProperties | undefined {
+/** Full-screen editor on small screens (Histórico + iOS visualViewport when the page scrolled). */
+function useMobileHistoryWorkoutDialogStyle(enabled: boolean): {
+  mobile: boolean;
+  style: CSSProperties | undefined;
+} {
   const [style, setStyle] = useState<CSSProperties>();
   const [mobile, setMobile] = useState(false);
 
@@ -146,6 +149,7 @@ function useMobileHistoryWorkoutDialogStyle(enabled: boolean): CSSProperties | u
     if (!viewport) return;
     const update = () => {
       setStyle({
+        position: "fixed",
         top: viewport.offsetTop,
         left: viewport.offsetLeft,
         width: viewport.width,
@@ -164,7 +168,7 @@ function useMobileHistoryWorkoutDialogStyle(enabled: boolean): CSSProperties | u
     };
   }, [enabled, mobile]);
 
-  return enabled && mobile ? style : undefined;
+  return { mobile: enabled && mobile, style: enabled && mobile ? style : undefined };
 }
 
 function WorkoutEditor({
@@ -210,8 +214,14 @@ function WorkoutEditor({
   );
   const [busy, setBusy] = useState(false);
   const centeredStyle = useKeyboardViewport(true);
-  const historyMobileStyle = useMobileHistoryWorkoutDialogStyle(variant === "historySheet");
-  const dialogStyle = historyMobileStyle ?? centeredStyle;
+  const historyViewport = useMobileHistoryWorkoutDialogStyle(variant === "historySheet");
+  const dialogStyle: CSSProperties | undefined =
+    variant === "historySheet"
+      ? historyViewport.mobile
+        ? (historyViewport.style ?? { position: "fixed", transform: "none" })
+        : centeredStyle
+      : centeredStyle;
+  const historyFullscreenMobile = variant === "historySheet" && historyViewport.mobile;
   const clearInputZoom = () => {
     (document.activeElement as HTMLElement | null)?.blur();
     resetIosInputZoom();
@@ -391,8 +401,8 @@ function WorkoutEditor({
       style={dialogStyle}
       className={cn(
         "flex max-h-[90dvh] w-full max-w-2xl flex-col gap-4 overflow-hidden bg-card text-ink sm:rounded-2xl",
-        variant === "historySheet" &&
-          "max-sm:max-h-none max-sm:max-w-none max-sm:overflow-x-hidden max-sm:rounded-none max-sm:border-0 max-sm:p-4 max-sm:pt-[max(1rem,env(safe-area-inset-top))] max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]",
+        historyFullscreenMobile &&
+          "max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:h-[100dvh] max-sm:w-full max-sm:max-w-none max-sm:!translate-x-0 max-sm:!translate-y-0 max-sm:overflow-x-hidden max-sm:rounded-none max-sm:border-0 max-sm:p-4 max-sm:pt-[max(1rem,env(safe-area-inset-top))] max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100",
       )}
       onOpenAutoFocus={(event) => event.preventDefault()}
     >
