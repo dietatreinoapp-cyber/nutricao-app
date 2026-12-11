@@ -391,7 +391,15 @@ export function WeightChart({
               stroke={diary ? "var(--wc-grid)" : "var(--border)"}
               strokeLinecap={diary ? "round" : undefined}
             />
-            <XAxis dataKey="data" fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : "var(--muted-foreground)"} tickLine={diary ? { stroke: "var(--wc-axis)" } : undefined} />
+            <XAxis
+              dataKey="data"
+              fontSize={diary ? 14 : 12}
+              tick={axisText}
+              stroke={diary ? "var(--wc-axis)" : "var(--muted-foreground)"}
+              tickLine={diary ? { stroke: "var(--wc-axis)" } : undefined}
+              minTickGap={diary ? 20 : 8}
+              interval={diary ? "preserveStartEnd" : 0}
+            />
             <YAxis domain={["auto", "auto"]} fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : "var(--muted-foreground)"} width={diary ? 54 : 48} />
             <Tooltip contentStyle={{ background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)" }} labelStyle={{ color: "var(--popover-foreground)" }} />
             <Legend />

@@ -85,6 +85,10 @@ const diaryHeroFill = "bg-[#F25830] dark:bg-[#1D473B]";
 const diaryHeroTrackStroke = "stroke-[#3e5f50] dark:stroke-[#bc3a24]";
 const diaryHeroFillStroke = "stroke-[#F25830] dark:stroke-[#1D473B]";
 const diaryWeightCard = "min-w-0 rounded-2xl border border-[#4e5e59] bg-[#fdfbf8] p-4 dark:border-[#51322c] dark:bg-[#2b2b2b]";
+/** Same shell as Histórico → Dieta/Treino boxes (aba Peso). */
+const diaryPesoPanelCard =
+  "min-w-0 overflow-hidden rounded-2xl border border-[#4e5e59] bg-[#fdfbf8] dark:border-[#51322c] dark:bg-[#2b2b2b]";
+const diaryPesoPanelTitle = "font-display text-lg font-normal text-ink dark:text-[#F5F1E8]";
 const diaryWeightMuted = "text-[#4e5e59] dark:text-[#965d52]";
 const diaryWeightAccent = "text-[#F25830] dark:text-[#337d68]";
 const diaryWeightField =
@@ -229,11 +233,14 @@ export function DiaryWeightCard({
   patientId,
   embedProgressChart,
   patientForChart,
+  slidePanel,
 }: {
   patientId: string;
   /** Inclui gráfico Progressão do peso no mesmo card (aba Peso). */
   embedProgressChart?: boolean;
   patientForChart?: { id: string; weight_kg: number | null };
+  /** Tipografia e espaçamento como as caixas Dieta/Treino do Histórico (só no slide Peso). */
+  slidePanel?: boolean;
 }) {
   const qc = useQueryClient();
   const [draft, setDraft] = useState("");
@@ -309,14 +316,23 @@ export function DiaryWeightCard({
       setBusy(false);
     }
   };
+  const cardShell = slidePanel ? diaryPesoPanelCard : diaryWeightCard;
+  const cardPad = slidePanel ? "px-5 py-4" : "";
   if (isLoading) {
-    return <section className={cn(diaryWeightCard, "min-h-[6.5rem] animate-pulse")} aria-busy="true" aria-label="Carregando peso" data-tour="peso-card" />;
+    return (
+      <section
+        className={cn(cardShell, cardPad, "min-h-[6.5rem] animate-pulse")}
+        aria-busy="true"
+        aria-label="Carregando peso"
+        data-tour="peso-card"
+      />
+    );
   }
   const weightHeader = (
     <>
       <p className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="font-display text-sm font-normal text-ink dark:text-[#F5F1E8]">Peso</span>
-        <span className="font-display text-base font-medium tabular-nums text-ink dark:text-[#F5F1E8]">
+        <span className={cn(slidePanel ? diaryPesoPanelTitle : "font-display text-sm font-normal text-ink dark:text-[#F5F1E8]")}>Peso</span>
+        <span className={cn("font-display font-medium tabular-nums text-ink dark:text-[#F5F1E8]", slidePanel ? "text-lg" : "text-base")}>
           {current ? `${formatWeightKg(current.weight_kg)} kg` : "—"}
         </span>
         {current && (
@@ -331,7 +347,7 @@ export function DiaryWeightCard({
     </>
   );
   return (
-    <section className={diaryWeightCard} data-tour="peso-card">
+    <section className={cn(cardShell, cardPad)} data-tour="peso-card">
       {canExpandChart ? (
         <button
           type="button"
@@ -411,7 +427,7 @@ function DiaryMetaRow({ meta }: { meta: DiaryPatientMeta }) {
           "min-w-0 flex-1 font-sans text-sm font-normal leading-snug",
           failed &&
             "text-[#4e5e59] line-through opacity-50 decoration-[#4e5e59] decoration-solid dark:text-[#965d52] dark:decoration-[#51322c]",
-          undone && !failed && "text-[#4e5e59] opacity-50 dark:text-[#965d52]",
+          undone && !failed && "text-ink dark:text-[#F5F1E8]",
           meta.status === "done" && "text-ink dark:text-[#F5F1E8]",
         )}
       >
@@ -576,19 +592,33 @@ function DiaryCollapsiblePanel({
   panelId,
   children,
   defaultOpen,
+  pesoSlide,
 }: {
   title: string;
   panelId: string;
   children: ReactNode;
   defaultOpen?: boolean;
+  /** Visual alinhado às caixas Dieta/Treino do Histórico (slide Peso). */
+  pesoSlide?: boolean;
 }) {
   return (
-    <Accordion type="single" collapsible defaultValue={defaultOpen ? panelId : undefined} className={cn(diaryWeightCard, "!py-0")}>
+    <Accordion
+      type="single"
+      collapsible
+      defaultValue={defaultOpen ? panelId : undefined}
+      className={cn(pesoSlide ? diaryPesoPanelCard : diaryWeightCard, "!py-0")}
+    >
       <AccordionItem value={panelId} className="border-0">
-        <AccordionTrigger className={cn("py-2.5 font-normal hover:no-underline", diaryPanelChevron)}>
-          <span className={diaryPanelTitle}>{title}</span>
+        <AccordionTrigger
+          className={cn(
+            "font-normal hover:no-underline",
+            pesoSlide ? "px-5 py-4 [&>svg]:h-5 [&>svg]:w-5" : "py-2.5",
+            diaryPanelChevron,
+          )}
+        >
+          <span className={pesoSlide ? diaryPesoPanelTitle : diaryPanelTitle}>{title}</span>
         </AccordionTrigger>
-        <AccordionContent className="space-y-3 pb-3 pt-0">
+        <AccordionContent className={cn("space-y-3 pt-0", pesoSlide ? "px-5 pb-5" : "pb-3")}>
           <div className={diaryPanelDivider} />
           {children}
         </AccordionContent>
@@ -616,8 +646,8 @@ export function DiaryPesoMetasCard({
   weightGoals,
 }: DiaryPatientMetasInput) {
   return (
-    <DiaryCollapsiblePanel title="Metas" panelId="peso-metas" defaultOpen>
-      <div data-tour="metas-card">
+    <DiaryCollapsiblePanel title="Metas" panelId="peso-metas" defaultOpen pesoSlide>
+      <div data-tour="metas-card" className="[&_li_p]:text-base [&_li_p]:leading-snug">
         <DiaryMetasPanel
           patientId={patientId}
           date={date}
@@ -652,8 +682,8 @@ export function DiaryPesoDiretrizesCard({ diet }: { diet: DiaryDietGuidelines })
   const treinoBusy = mode === "treino" && (treinoLoading || treinoFetching) && !treinoData;
 
   return (
-    <DiaryCollapsiblePanel title="Diretrizes" panelId="peso-diretrizes" defaultOpen>
-      <div className="space-y-3">
+    <DiaryCollapsiblePanel title="Diretrizes" panelId="peso-diretrizes" defaultOpen pesoSlide>
+      <div className="space-y-3 [&_li_span]:text-base">
         <div className="flex gap-2">
           <button type="button" className={diaryGuidelinePill(mode === "dieta")} onClick={() => setMode("dieta")}>
             Dieta
@@ -690,7 +720,7 @@ export function DiaryPesoDiretrizesCard({ diet }: { diet: DiaryDietGuidelines })
 }
 
 const diaryBalanceSelectTrigger =
-  "h-10 w-full rounded-lg border border-[#4e5e59] bg-[#fdfbf8] font-sans text-sm font-normal text-[#4e5e59] focus:ring-1 focus:ring-ring data-[placeholder]:text-[#4e5e59] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:text-[#965d52] dark:data-[placeholder]:text-[#965d52] [&_svg]:text-[#4e5e59] dark:[&_svg]:text-[#965d52]";
+  "h-10 w-full rounded-lg border border-[#4e5e59] bg-[#fdfbf8] font-sans text-sm font-normal text-ink focus:ring-1 focus:ring-ring data-[placeholder]:text-[#4e5e59] dark:border-[#51322c] dark:bg-[#2b2b2b] dark:text-[#F5F1E8] dark:data-[placeholder]:text-[#965d52] [&_svg]:text-[#4e5e59] dark:[&_svg]:text-[#965d52]";
 
 const PESO_NUTRITION_BALANCE_OPTIONS = [
   { key: "peso", label: "Peso" },
@@ -788,7 +818,7 @@ export function DiaryPesoProgressaoCard({
   const pill = (active: boolean) => diaryGuidelinePill(active);
 
   return (
-    <DiaryCollapsiblePanel title="Progressão" panelId="peso-progressao" defaultOpen>
+    <DiaryCollapsiblePanel title="Progressão" panelId="peso-progressao" defaultOpen pesoSlide>
       <div className="space-y-4">
         <div className="flex gap-2">
           <button type="button" className={pill(mode === "dieta")} onClick={() => setMode("dieta")}>

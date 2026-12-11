@@ -269,6 +269,7 @@ function Today() {
                 <div className="origin-center scale-125 pt-1">{pagination}</div>
                 <DiaryWeightCard
                   patientId={patient.id}
+                  slidePanel
                   embedProgressChart
                   patientForChart={{
                     id: patient.id,
