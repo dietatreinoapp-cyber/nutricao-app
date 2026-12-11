@@ -52,8 +52,7 @@ export async function professionalId() {
 export const patientsQuery = {
   queryKey: ["patients"],
   queryFn: async () => {
-    const userId = await professionalId();
-    const { data, error } = await supabase.from("patients").select("*").eq("professional_id", userId).order("full_name");
+    const { data, error } = await supabase.from("patients").select("*").order("full_name");
     if (error) throw error;
     return data;
   },
@@ -62,8 +61,7 @@ export const patientsQuery = {
 export const dietsStatusQuery = {
   queryKey: ["diets-status"],
   queryFn: async () => {
-    const userId = await professionalId();
-    const { data, error } = await supabase.from("diets").select("patient_id, is_active, start_date, end_date, created_at").eq("professional_id", userId);
+    const { data, error } = await supabase.from("diets").select("patient_id, is_active, start_date, end_date, created_at");
     if (error) throw error;
     return data;
   },

@@ -295,8 +295,15 @@ export function WeightChart({
   embedded?: boolean;
 }) {
   const { data: goal } = useGoal(patient.id);
-  const { data: logs = [] } = useLogs(patient.id);
+  const { data: logs = [], isError: logsError, error: logsErr } = useLogs(patient.id);
   if (diary && diaryBalanceProgress) {
+    if (logsError) {
+      return (
+        <p className={cn("text-base text-destructive", inSlide ? "mt-0" : "mt-6")}>
+          Não foi possível carregar os registros de peso{logsErr instanceof Error && logsErr.message ? `: ${logsErr.message}` : "."}
+        </p>
+      );
+    }
     const points = buildWeightProgressInputs(logs, goal);
     return (
       <DiaryBalanceProgressChart
@@ -347,7 +354,11 @@ export function WeightChart({
     </h2>
   );
   const body =
-    data.length === 0 ? (
+    logsError ? (
+      <p className={cn("text-sm", diary ? "text-base text-destructive" : "text-destructive")}>
+        Não foi possível carregar os registros de peso{logsErr instanceof Error && logsErr.message ? `: ${logsErr.message}` : "."}
+      </p>
+    ) : data.length === 0 ? (
       <p className={cn("text-sm", diary ? "text-base text-[#4e5e59] dark:text-[#965d52]" : "text-muted-foreground")}>
         Nenhum registro de peso ainda.
       </p>

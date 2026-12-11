@@ -27,8 +27,7 @@ export function Diets({ initialPatientId = "" }: { initialPatientId?: string } =
   const { data: diets = [] } = useQuery({
     queryKey: ["diets"],
     queryFn: async () => {
-      const userId = await professionalId();
-      const { data, error } = await supabase.from("diets").select("*, patients(full_name)").eq("professional_id", userId).order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("diets").select("*, patients(full_name)").order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },
