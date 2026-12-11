@@ -3,8 +3,18 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const getPushPublicKey = createServerFn({ method: "GET" }).handler(async () => {
-  const { vapidKeys } = await import("@/lib/web-push.server");
-  return (await vapidKeys()).publicKey;
+  try {
+    const { vapidKeys } = await import("@/lib/web-push.server");
+    const key = (await vapidKeys()).publicKey.trim();
+    if (!key) throw new Error("Chave de avisos inválida no servidor.");
+    return key;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    if (msg.includes("VAPID_SEED")) {
+      throw new Error("Servidor de avisos não configurado (VAPID).");
+    }
+    throw e;
+  }
 });
 
 const pushEndpointSchema = z.string().min(8).max(2048).refine((v) => {
@@ -23,7 +33,9 @@ export const savePushSubscription = createServerFn({ method: "POST" })
     const { data: patient } = await context.supabase.from("patients").select("id").eq("user_id", context.userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!patient) {
       const { data: isPro } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "professional" });
-      if (!isPro) throw new Error("Não foi possível ativar notificações para esta conta.");
+      if (!isPro) {
+        throw new Error("Conta sem perfil de paciente para vincular os avisos.");
+      }
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Same browser endpoint is unique; reclaim it for the signed-in user (e.g. account switch on one device).
