@@ -13,6 +13,8 @@ export type SpotlightStep = {
   tab?: string;
   /** Expand the first meal accordion on the Diário (photo/voice/register steps). */
   openMeal?: boolean;
+  /** Let the student use controls behind the tour (e.g. settings → push “Ativar”). */
+  allowAppInteraction?: boolean;
 };
 
 type Rect = { top: number; left: number; width: number; height: number };
@@ -46,6 +48,7 @@ export function SpotlightTour({
   onNext,
   onJump,
   footerStart,
+  passthroughOverlay = false,
 }: {
   open: boolean;
   step: SpotlightStep;
@@ -56,6 +59,8 @@ export function SpotlightTour({
   onNext: () => void;
   onJump: (index: number) => void;
   footerStart?: ReactNode;
+  /** Clicks reach sheets/dialogs under the dim overlay (settings, push). */
+  passthroughOverlay?: boolean;
 }) {
   const [rect, setRect] = useState<Rect | null>(null);
   const scrollRaf = useRef<number | null>(null);
@@ -106,14 +111,26 @@ export function SpotlightTour({
 
   if (!open || typeof document === "undefined") return null;
 
+  const blockOverlay = !passthroughOverlay;
+
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] touch-manipulation"
+      className={cn(
+        "fixed inset-0 z-[80] touch-manipulation",
+        passthroughOverlay && "pointer-events-none",
+      )}
       role="dialog"
       aria-modal="true"
       aria-labelledby="spotlight-title"
     >
-      <div className="absolute inset-0 z-[80] bg-black/55" aria-hidden onPointerDown={(e) => e.preventDefault()} />
+      <div
+        className={cn(
+          "absolute inset-0 z-[80] bg-black/55",
+          passthroughOverlay && "pointer-events-none",
+        )}
+        aria-hidden
+        onPointerDown={blockOverlay ? (e) => e.preventDefault() : undefined}
+      />
       {rect && (
         <div
           aria-hidden

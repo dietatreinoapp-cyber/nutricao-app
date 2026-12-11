@@ -97,6 +97,7 @@ const STEPS: SpotlightStep[] = [
   {
     title: "Instale o app no celular",
     text: "Coloque o ícone do app na tela inicial para abrir com um toque e receber avisos do nutricionista.",
+    allowAppInteraction: true,
     tips: [
       "iPhone: abra no Safari, toque no botão Compartilhar (quadrado com seta para cima) e escolha “Adicionar à Tela de Início”.",
       "Android: abra no Chrome, toque nos três pontinhos no canto superior e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.",
@@ -113,6 +114,8 @@ const STEPS: SpotlightStep[] = [
 
 type PatientTourContextValue = {
   tourActive: boolean;
+  settingsSheetOpen: boolean;
+  setSettingsSheetOpen: (open: boolean) => void;
   startTour: (beforeOpen?: () => void) => void;
   registerPrepareStep: (fn: ((step: SpotlightStep) => void) | undefined) => void;
 };
@@ -126,6 +129,7 @@ export function PatientTourProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const [settingsSheetOpen, setSettingsSheetOpen] = useState(false);
   const prepareStepRef = useRef<((step: SpotlightStep) => void) | undefined>(undefined);
   const pendingOpenRef = useRef(false);
   const autoStartQueuedRef = useRef(false);
@@ -177,9 +181,16 @@ export function PatientTourProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <PatientTourContext.Provider value={{ tourActive: open, startTour, registerPrepareStep }}>
+    <PatientTourContext.Provider
+      value={{ tourActive: open, settingsSheetOpen, setSettingsSheetOpen, startTour, registerPrepareStep }}
+    >
       {children}
-      <PatientOnboarding open={open} onOpenChange={setOpen} onPrepareStep={onPrepareStep} />
+      <PatientOnboarding
+        open={open}
+        onOpenChange={setOpen}
+        onPrepareStep={onPrepareStep}
+        settingsSheetOpen={settingsSheetOpen}
+      />
     </PatientTourContext.Provider>
   );
 }
@@ -203,10 +214,12 @@ export function PatientOnboarding({
   open,
   onOpenChange,
   onPrepareStep,
+  settingsSheetOpen = false,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onPrepareStep?: (step: SpotlightStep) => void;
+  settingsSheetOpen?: boolean;
 }) {
   const [step, setStep] = useState(0);
   const wasOpen = useRef(false);
@@ -235,6 +248,8 @@ export function PatientOnboarding({
     onOpenChange(false);
   };
 
+  const passthroughOverlay = Boolean(current.allowAppInteraction || settingsSheetOpen);
+
   return (
     <SpotlightTour
       open={open}
@@ -245,6 +260,7 @@ export function PatientOnboarding({
       onPrev={() => setStep((v) => Math.max(0, v - 1))}
       onNext={() => setStep((v) => Math.min(STEPS.length - 1, v + 1))}
       onJump={setStep}
+      passthroughOverlay={passthroughOverlay}
     />
   );
 }
