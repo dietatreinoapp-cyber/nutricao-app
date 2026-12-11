@@ -12,7 +12,7 @@ const axis = { fill: "var(--muted-foreground)", fontSize: 11 };
 const tip = { background: "var(--popover)", border: "1px solid var(--border)", color: "var(--popover-foreground)" };
 
 /** Progressão dos treinos sincronizados do app de treino (Musculação / Cardio). */
-export function WorkoutProgress({ patientId }: { patientId: string }) {
+export function WorkoutProgress({ patientId, embedDiaryPeso }: { patientId: string; /** Slide Peso do Diário: sem legenda abaixo de Musculação. */ embedDiaryPeso?: boolean }) {
   const { data: logs = [] } = useQuery({
     queryKey: ["workout-progress", patientId],
     queryFn: async () => {
@@ -42,7 +42,9 @@ export function WorkoutProgress({ patientId }: { patientId: string }) {
       </div>
       {mode === "forca" ? (
         <>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">Evolução de carga e repetições em todas as fichas</p>
+          {!embedDiaryPeso ? (
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Evolução de carga e repetições em todas as fichas</p>
+          ) : null}
           {!groups.length ? <p className="text-sm text-muted-foreground">Nenhum exercício de musculação registrado ainda.</p> : (
             <label className="block text-xs text-muted-foreground">Grupamento muscular
               <select aria-label="Grupamento muscular" className={selectCls} value={group} onChange={(e) => { setGroup(e.target.value); setExercise(""); }}>
