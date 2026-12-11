@@ -2067,6 +2067,8 @@ const otherDrinkRowNameClass = "font-display text-xs font-normal text-[#191919] 
 const otherDrinkRowStatsClass = "font-display text-[10px] font-normal leading-none";
 const otherDrinkRowQtyClass = "text-[#1D473B] dark:text-[#337d68]";
 const otherDrinkRowKcalClass = "text-[#F25830] dark:text-[#337d68]";
+const otherDrinkListClass =
+  "mt-4 list-none p-0 [&>li]:py-3 [&>li:first-child]:pt-0 [&>li+li]:before:mb-3 [&>li+li]:before:block [&>li+li]:before:h-px [&>li+li]:before:w-full [&>li+li]:before:rounded-full [&>li+li]:before:bg-[#4e5e59] dark:[&>li+li]:before:bg-[#51322c] [&>li+li]:before:content-['']";
 
 function OtherDrinksBeveragePicker({
   options,
@@ -2230,7 +2232,10 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
 
   const rows = useMemo(() => {
-    const byFood = new Map<string, { foodId: string; name: string; ml: number; kcal: number; favorite: boolean; logId?: string }>();
+    const byFood = new Map<
+      string,
+      { foodId: string; name: string; ml: number; kcal: number; favorite: boolean; logId?: string; createdAt: string }
+    >();
     for (const log of drinkLogs) {
       const item = log.items[0];
       const foodId = item?.food_id;
@@ -2242,6 +2247,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
         kcal: Number(log.kcal) || 0,
         favorite: favoriteSet.has(foodId),
         logId: log.id,
+        createdAt: String(log.created_at ?? ""),
       });
     }
     for (const foodId of favoriteIds) {
@@ -2252,17 +2258,14 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
       }
       const food = foodsById.get(foodId);
       if (!food) continue;
-      byFood.set(foodId, { foodId, name: food.name, ml: 0, kcal: 0, favorite: true });
+      byFood.set(foodId, { foodId, name: food.name, ml: 0, kcal: 0, favorite: true, createdAt: "" });
     }
     return [...byFood.values()].sort((a, b) => {
       if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
       if (a.favorite && b.favorite) return a.name.localeCompare(b.name);
-      return (a.logId ?? "").localeCompare(b.logId ?? "");
+      return a.createdAt.localeCompare(b.createdAt);
     });
   }, [drinkLogs, favoriteIds, favoriteSet, foodsById]);
-
-  const pinnedRows = useMemo(() => rows.filter((r) => r.favorite), [rows]);
-  const loggedRows = useMemo(() => rows.filter((r) => !r.favorite), [rows]);
 
   const saveDrink = async (food: DrinkFood, ml: number, existingLogId?: string) => {
     if (ml <= 0) {
@@ -2397,21 +2400,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
     <section className="rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-5 dark:border-[#51322c] dark:bg-[#2b2b2b]">
       <h2 className="font-display text-xl font-medium text-[#191919] dark:text-[#F5F1E8]">Outras bebidas</h2>
 
-      {pinnedRows.length > 0 && (
-        <ul className="mt-4 divide-y divide-[#4e5e59] dark:divide-[#51322c] [&>li:first-child]:pt-0 [&>li]:py-3">
-          {pinnedRows.map(renderDrinkRow)}
-        </ul>
-      )}
-      {loggedRows.length > 0 && (
-        <ul
-          className={cn(
-            "divide-y divide-[#4e5e59] dark:divide-[#51322c] [&>li:first-child]:pt-0 [&>li]:py-3",
-            pinnedRows.length ? "mt-2" : "mt-4",
-          )}
-        >
-          {loggedRows.map(renderDrinkRow)}
-        </ul>
-      )}
+      {rows.length > 0 && <ul className={otherDrinkListClass}>{rows.map(renderDrinkRow)}</ul>}
 
       <div className={cn("flex flex-wrap items-center gap-2", rows.length ? "mt-4" : "mt-4")}>
         <OtherDrinksBeveragePicker options={selectOptions} value={draftFoodId} onChange={setDraftFoodId} />
