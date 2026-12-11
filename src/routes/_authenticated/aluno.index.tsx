@@ -25,7 +25,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { supabase } from "@/integrations/supabase/client";
 import { DiaryHistoryCalendar } from "@/components/DiaryHistoryCalendar";
 import { DiaryPesoDiretrizesCard, DiaryPesoMetasCard, DiaryPesoProgressaoCard, DiaryStudentPanels, DiaryWeightCard, ExtraMealLogs, FullDietToggle, HydrationCard, MealCheckIn, OtherDrinksCard, SummaryPanel, WaterQuickAmountEditor, WeeklyMetasCard, WorkoutSection, useDayLogs } from "@/components/DiaryWidgets";
-import { dailyBaseGoal, diaryTargets, dayMonthLabel, relativeDayLabel, toISODate, waterGoalMl } from "@/lib/diary";
+import { dailyBaseGoal, diaryTargets, dayMonthLabel, relativeDayLabel, showDiaryTodayJumpButton, toISODate, waterGoalMl } from "@/lib/diary";
 import { warmPushServiceWorker } from "@/lib/push-client";
 import { PatientReminders } from "@/components/PatientReminders";
 import { WeeklyCheckin } from "@/components/WeeklyCheckin";
@@ -161,7 +161,7 @@ function Today() {
         </Popover>
         <div className="mt-4 flex items-center justify-between gap-4">
           <h1 className="min-w-0 font-display text-4xl font-medium text-ink">{relativeDayLabel(offset, date)}</h1>
-          <div className="-space-x-1 flex shrink-0 items-center text-brand-ink opacity-60">
+          <div className={`flex shrink-0 items-center text-brand-ink opacity-60 ${showDiaryTodayJumpButton(offset) ? "gap-1" : "-space-x-1"}`}>
             <button
               type="button"
               className="inline-flex items-center justify-center bg-transparent p-0.5"
@@ -170,6 +170,16 @@ function Today() {
             >
               <ChevronLeft className="h-9 w-9" aria-hidden />
             </button>
+            {showDiaryTodayJumpButton(offset) ? (
+              <button
+                type="button"
+                className="px-1 font-display text-sm font-semibold tracking-wide"
+                aria-label="Voltar para hoje"
+                onClick={() => setOffset(0)}
+              >
+                Hoje
+              </button>
+            ) : null}
             <button
               type="button"
               className="inline-flex items-center justify-center bg-transparent p-0.5"

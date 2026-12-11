@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyBaseGoal, dayMonthLabel, importedWorkoutMet, isNonCurrentDiaryDate, metFor, relativeDayLabel, remainingKcal, workoutKcal } from "./diary";
+import { dailyBaseGoal, dayMonthLabel, importedWorkoutMet, isNonCurrentDiaryDate, metFor, relativeDayLabel, remainingKcal, showDiaryTodayJumpButton, workoutKcal } from "./diary";
 
 describe("diário", () => {
   const thu = new Date(2026, 9, 22);
@@ -10,6 +10,14 @@ describe("diário", () => {
     expect(relativeDayLabel(1, thu)).toBe("Amanhã");
     expect(relativeDayLabel(2, thu)).toBe("Depois de Amanhã");
     expect(relativeDayLabel(-3, new Date(2026, 9, 19))).toBe("Segunda-feira");
+  });
+  it("botão Hoje entre as setas a partir de 2 dias", () => {
+    expect(showDiaryTodayJumpButton(0)).toBe(false);
+    expect(showDiaryTodayJumpButton(1)).toBe(false);
+    expect(showDiaryTodayJumpButton(-1)).toBe(false);
+    expect(showDiaryTodayJumpButton(2)).toBe(true);
+    expect(showDiaryTodayJumpButton(-2)).toBe(true);
+    expect(showDiaryTodayJumpButton(5)).toBe(true);
   });
   it("formato da data", () => expect(dayMonthLabel(new Date(2026, 9, 21))).toBe("21 de Outubro"));
   it("avisa somente quando a data de registro do treino não é hoje", () => {
