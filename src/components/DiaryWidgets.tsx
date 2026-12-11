@@ -931,7 +931,7 @@ export function DiaryPesoProgressaoCard({
           </div>
         ) : (
           <div className="min-w-0 [&_h3]:hidden [&_section_.grid_button]:h-10 [&_section_.grid_button]:rounded-full [&_section_.grid_button]:font-sans [&_section_.grid_button]:text-sm [&_section_button.bg-primary]:bg-[#1D473B] [&_section_button.bg-primary]:text-[#F5F1E8] dark:[&_section_button.bg-primary]:bg-[#F25830] dark:[&_section_button.bg-primary]:text-[#191919] [&_section]:space-y-3 [&_section]:rounded-none [&_section]:border-0 [&_section]:p-0 [&_select]:rounded-lg [&_select]:border-[#4e5e59] [&_select]:bg-[#fdfbf8] dark:[&_select]:border-[#51322c] dark:[&_select]:bg-[#2b2b2b]">
-            <WorkoutProgress patientId={patientId} />
+            <WorkoutProgress patientId={patientId} embedDiaryPeso />
           </div>
         )}
       </div>
