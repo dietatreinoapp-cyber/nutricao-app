@@ -4,7 +4,20 @@ import { cn } from "@/lib/utils";
 export type Slide = { key: string; icon: string; label: string; content: ReactNode | ((pagination: ReactNode) => ReactNode) };
 
 /** Horizontal swipeable panel with icon shortcuts on top and page dots below. */
-export function DiaryCarousel({ slides, onChange, onTabClick, activeKey }: { slides: Slide[]; onChange?: (key: string) => void; onTabClick?: (key: string) => void; activeKey?: string }) {
+export function DiaryCarousel({
+  slides,
+  onChange,
+  onTabClick,
+  activeKey,
+  fluidSlides,
+}: {
+  slides: Slide[];
+  onChange?: (key: string) => void;
+  onTabClick?: (key: string) => void;
+  activeKey?: string;
+  /** Slides that grow with content (page scroll) instead of a fixed clipped viewport. */
+  fluidSlides?: string[];
+}) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const slideShare = slides.length ? 100 / slides.length : 100;
@@ -14,6 +27,8 @@ export function DiaryCarousel({ slides, onChange, onTabClick, activeKey }: { sli
   const [drag, setDrag] = useState(0);
   const touch = useRef<{ x: number; y: number; dir?: "x" | "y" } | null>(null);
   const [height, setHeight] = useState<number>();
+  const activeSlideKey = slides[active]?.key ?? "";
+  const fluidActive = fluidSlides?.includes(activeSlideKey) ?? false;
   useEffect(() => {
     if (!activeKey) return;
     const i = slides.findIndex((s) => s.key === activeKey);
@@ -21,6 +36,10 @@ export function DiaryCarousel({ slides, onChange, onTabClick, activeKey }: { sli
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only react to external key changes
   }, [activeKey]);
   useEffect(() => {
+    if (fluidActive) {
+      setHeight(undefined);
+      return;
+    }
     const slide = ref.current?.children[active] as HTMLElement | undefined;
     if (!slide) return;
     const update = () => setHeight(slide.offsetHeight);
@@ -28,9 +47,10 @@ export function DiaryCarousel({ slides, onChange, onTabClick, activeKey }: { sli
     const ro = new ResizeObserver(update);
     ro.observe(slide);
     return () => ro.disconnect();
-  }, [active, slides.length]);
+  }, [active, slides.length, fluidActive]);
   // Manual swipe: lock direction on first movement so vertical page scroll and horizontal paging never mix (iOS WebKit snapback fix).
   useEffect(() => {
+    if (fluidActive) return;
     const el = ref.current?.parentElement;
     if (!el) return;
     const onMove = (e: TouchEvent) => {
@@ -41,7 +61,7 @@ export function DiaryCarousel({ slides, onChange, onTabClick, activeKey }: { sli
     };
     el.addEventListener("touchmove", onMove, { passive: false });
     return () => el.removeEventListener("touchmove", onMove);
-  }, []);
+  }, [fluidActive]);
   const onTouchStart = (e: React.TouchEvent) => { e.stopPropagation(); touch.current = { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY }; };
   const onTouchEnd = (e: React.TouchEvent) => {
     e.stopPropagation();
@@ -72,8 +92,14 @@ export function DiaryCarousel({ slides, onChange, onTabClick, activeKey }: { sli
           </button>
         ))}
       </div>
-      <div ref={viewportRef} className="min-w-0 overflow-hidden" style={{ height, transition: "height 200ms ease" }}
-        onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
+      <div
+        ref={viewportRef}
+        className={cn("min-w-0", fluidActive ? "overflow-visible" : "overflow-hidden")}
+        style={fluidActive ? undefined : { height, transition: "height 200ms ease" }}
+        {...(fluidActive
+          ? {}
+          : { onTouchStart, onTouchEnd, onTouchCancel: onTouchEnd })}
+      >
         <div
           ref={ref}
           className="flex items-start"
