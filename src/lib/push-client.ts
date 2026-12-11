@@ -35,8 +35,26 @@ export function pushSubscriptionPayload(sub: PushSubscription): { endpoint: stri
   };
 }
 
+let ensurePushServiceWorkerInflight: Promise<ServiceWorkerRegistration> | null = null;
+
+async function waitForActivePushServiceWorker(
+  reg: ServiceWorkerRegistration,
+  timeoutMs = 20_000,
+): Promise<ServiceWorkerRegistration> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await navigator.serviceWorker.ready;
+    if (reg.active && isPushServiceWorker(reg)) return reg;
+    const worker = reg.installing ?? reg.waiting;
+    if (worker?.state === "redundant") break;
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+  }
+  if (reg.active && isPushServiceWorker(reg)) return reg;
+  throw new Error("Tempo esgotado ao preparar avisos no celular.");
+}
+
 /** Registers push-sw.js at site scope and waits until that worker is active. */
-export async function ensurePushServiceWorker(): Promise<ServiceWorkerRegistration> {
+async function ensurePushServiceWorkerOnce(): Promise<ServiceWorkerRegistration> {
   const regs = await navigator.serviceWorker.getRegistrations();
   await Promise.all(
     regs
@@ -44,25 +62,22 @@ export async function ensurePushServiceWorker(): Promise<ServiceWorkerRegistrati
       .map((r) => r.unregister()),
   );
 
-  const reg = await navigator.serviceWorker.register(PUSH_SW_URL, { scope: PUSH_SW_SCOPE, updateViaCache: "none" });
-  if (reg.active && isPushServiceWorker(reg)) return reg;
+  let reg = await navigator.serviceWorker.getRegistration(PUSH_SW_SCOPE);
+  if (reg?.active && isPushServiceWorker(reg)) return reg;
 
-  const worker = reg.installing ?? reg.waiting ?? reg.active;
-  await new Promise<void>((resolve, reject) => {
-    const timeout = window.setTimeout(() => reject(new Error("Tempo esgotado ao preparar avisos no celular.")), 20_000);
-    const finish = (ok: boolean) => {
-      window.clearTimeout(timeout);
-      ok ? resolve() : reject(new Error("Não foi possível instalar o serviço de avisos neste aparelho."));
-    };
-    const check = () => {
-      if (reg.active && isPushServiceWorker(reg)) finish(true);
-      else if (worker?.state === "redundant") finish(false);
-    };
-    worker?.addEventListener("statechange", check);
-    check();
-  });
+  reg = await navigator.serviceWorker.register(PUSH_SW_URL, { scope: PUSH_SW_SCOPE, updateViaCache: "none" });
+  void reg.update();
+  return waitForActivePushServiceWorker(reg);
+}
 
-  return reg;
+/** Single-flight registration (Diário preload + botão Ativar não correm em paralelo). */
+export async function ensurePushServiceWorker(): Promise<ServiceWorkerRegistration> {
+  if (!ensurePushServiceWorkerInflight) {
+    ensurePushServiceWorkerInflight = ensurePushServiceWorkerOnce().finally(() => {
+      ensurePushServiceWorkerInflight = null;
+    });
+  }
+  return ensurePushServiceWorkerInflight;
 }
 
 /** Safe no-op preload so the first “Ativar” tap is faster (Diário mount). */

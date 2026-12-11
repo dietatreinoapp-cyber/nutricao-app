@@ -7,6 +7,22 @@ import { getPushPublicKey, removePushSubscription, savePushSubscription } from "
 
 type State = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on";
 
+function pushEnableErrorMessage(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  if (msg.includes("VAPID") || msg.includes("Servidor de avisos")) {
+    return "Avisos no celular indisponíveis no servidor. Avise o suporte.";
+  }
+  if (msg.includes("Tempo esgotado") || msg.includes("serviço de avisos")) {
+    return msg;
+  }
+  if (msg.includes("perfil de paciente")) return msg;
+  if (msg.includes("NotAllowedError") || msg.includes("permission")) {
+    return "Permissão de notificação negada neste aparelho.";
+  }
+  if (msg.length > 0 && msg.length < 140) return msg;
+  return "Não foi possível ativar as notificações.";
+}
+
 export function PushToggle({ onBusyChange }: { onBusyChange?: (busy: boolean) => void }) {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
@@ -33,19 +49,36 @@ export function PushToggle({ onBusyChange }: { onBusyChange?: (busy: boolean) =>
   const enable = async () => {
     setBusy(true);
     try {
-      if ((await Notification.requestPermission()) !== "granted") { setState("denied"); return; }
+      if ((await Notification.requestPermission()) !== "granted") {
+        setState("denied");
+        toast.error("Permissão de notificação negada neste aparelho.");
+        return;
+      }
       const reg = await ensurePushServiceWorker();
+      await navigator.serviceWorker.ready;
+      if (!reg.active || !reg.pushManager) {
+        throw new Error("Serviço de avisos ainda não está ativo. Feche e abra as configurações e tente de novo.");
+      }
+      const publicKeyRaw = await getKey();
+      const publicKey = typeof publicKeyRaw === "string" ? publicKeyRaw.trim() : "";
+      if (!publicKey) throw new Error("Servidor de avisos indisponível.");
+      const appServerKey = vapidApplicationServerKey(publicKey);
+      if (appServerKey.byteLength !== 65) {
+        throw new Error("Chave de avisos inválida no servidor.");
+      }
       const old = await reg.pushManager.getSubscription();
       if (old) await old.unsubscribe();
-      const publicKey = await getKey();
-      if (typeof publicKey !== "string" || !publicKey.trim()) throw new Error("Servidor de avisos indisponível.");
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidApplicationServerKey(publicKey) });
-      await save({ data: pushSubscriptionPayload(sub) });
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appServerKey });
+      const payload = pushSubscriptionPayload(sub);
+      if (!payload.p256dh || !payload.auth) {
+        throw new Error("Não foi possível ler as chaves deste aparelho para os avisos.");
+      }
+      await save({ data: payload });
       setState("on");
       toast.success("Notificações ativadas neste aparelho.");
     } catch (e) {
       console.error(e);
-      toast.error("Não foi possível ativar as notificações.");
+      toast.error(pushEnableErrorMessage(e));
     } finally { setBusy(false); }
   };
   const disable = async () => {
