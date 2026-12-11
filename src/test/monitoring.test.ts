@@ -8,6 +8,7 @@ import {
   calendarDateInSaoPaulo,
   isMonday,
   mergeDiaryPatientMetas,
+  isMissingCoachGoalsTableError,
   trainingWeek,
   weekStart,
   weeklyMetasGoals,
@@ -94,6 +95,10 @@ describe("monitoring rules", () => {
     const merged = mergeDiaryPatientMetas(auto, { dieta: [], treino: coach });
     expect(merged.treino).toHaveLength(2);
     expect(diaryMetasCarouselStats(merged)).toMatchObject({ workoutGoal: 1, total: 1 });
+  });
+  it("detects missing coach goals tables in Supabase errors", () => {
+    expect(isMissingCoachGoalsTableError({ code: "PGRST205", message: "table patient_diary_metas" })).toBe(true);
+    expect(isMissingCoachGoalsTableError({ message: "permission denied" })).toBe(false);
   });
   it("strength capped at 60 minutes, cardio not", () => {
     expect(billableMinutes("Musculação", 90)).toBe(60);

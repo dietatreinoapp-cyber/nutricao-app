@@ -15,6 +15,7 @@ import {
   type PatientDiaryGuidelineRow,
   type PatientDiaryMetaRow,
   coachGuidelineBullets,
+  isMissingCoachGoalsTableError,
   normalizeCoachGuidelineBody,
   normalizeCoachMetaBody,
   validateCoachGuidelinesDraft,
@@ -67,11 +68,17 @@ export function PatientDiaryCoachGoals({ patientId }: { patientId: string }) {
           .order("sort_order")
           .order("created_at"),
       ]);
+      const needsMigration =
+        isMissingCoachGoalsTableError(metaRes.error) || isMissingCoachGoalsTableError(guideRes.error);
+      if (needsMigration) {
+        return { metas: [] as PatientDiaryMetaRow[], guidelines: [] as PatientDiaryGuidelineRow[], needsMigration: true };
+      }
       if (metaRes.error) throw metaRes.error;
       if (guideRes.error) throw guideRes.error;
       return {
         metas: (metaRes.data ?? []) as PatientDiaryMetaRow[],
         guidelines: (guideRes.data ?? []) as PatientDiaryGuidelineRow[],
+        needsMigration: false,
       };
     },
   });
@@ -152,8 +159,13 @@ export function PatientDiaryCoachGoals({ patientId }: { patientId: string }) {
         qc.invalidateQueries({ queryKey: ["patient-diary-guidelines", patientId] }),
         qc.invalidateQueries({ queryKey: ["diary-patient-metas", patientId] }),
       ]);
-    } catch {
-      toast.error("Não foi possível salvar");
+    } catch (e) {
+      const err = e as { message?: string; code?: string };
+      if (isMissingCoachGoalsTableError(err)) {
+        toast.error("As tabelas ainda não existem no Supabase. Aplique a migration 20261211120000_patient_diary_coach_goals.");
+      } else {
+        toast.error(err.message?.trim() || "Não foi possível salvar");
+      }
     } finally {
       setBusy(false);
     }
@@ -171,6 +183,12 @@ export function PatientDiaryCoachGoals({ patientId }: { patientId: string }) {
           O aluno vê estas metas na aba Peso do Diário (lista detalhada) e as diretrizes junto às orientações de dieta e treino.
           Metas personalizadas não alteram o anel de progresso automático do carrossel.
         </p>
+        {data?.needsMigration ? (
+          <p className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
+            O banco ainda não tem as tabelas deste recurso. Rode a migration{" "}
+            <code className="text-xs">20261211120000_patient_diary_coach_goals.sql</code> no Supabase para poder salvar.
+          </p>
+        ) : null}
       </div>
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">

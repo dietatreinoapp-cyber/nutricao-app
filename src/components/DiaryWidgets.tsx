@@ -29,6 +29,7 @@ import {
   coachMetasToDiaryItems,
   diaryMetasCarouselStats,
   mergeDiaryPatientMetas,
+  isMissingCoachGoalsTableError,
   weeklyMetasGoals,
   weekStart,
   type DiaryMetaStatus,
@@ -520,7 +521,7 @@ function useDiaryPatientMetas(input: DiaryPatientMetasInput) {
       if (meals.error) throw meals.error;
       if (workouts.error) throw workouts.error;
       if (weights.error) throw weights.error;
-      if (coachMetaRes.error) throw coachMetaRes.error;
+      if (coachMetaRes.error && !isMissingCoachGoalsTableError(coachMetaRes.error)) throw coachMetaRes.error;
       const mealLogCountByDate: Record<string, number> = {};
       for (const row of meals.data ?? []) {
         mealLogCountByDate[row.log_date] = (mealLogCountByDate[row.log_date] ?? 0) + 1;
@@ -544,7 +545,7 @@ function useDiaryPatientMetas(input: DiaryPatientMetasInput) {
         mealLogCountByDate,
         workoutDates: (workouts.data ?? []).map((r: { log_date: string }) => r.log_date),
       });
-      const coachRows = (coachMetaRes.data ?? []) as PatientDiaryMetaRow[];
+      const coachRows = coachMetaRes.error ? [] : ((coachMetaRes.data ?? []) as PatientDiaryMetaRow[]);
       const coachItems = coachMetasToDiaryItems(coachRows);
       return mergeDiaryPatientMetas(auto, {
         dieta: coachItems.filter((m) => m.category === "dieta"),
@@ -735,8 +736,8 @@ export function DiaryPesoDiretrizesCard({ patientId, diet }: { patientId: string
         .eq("patient_id", patientId)
         .order("sort_order")
         .order("created_at");
-      if (error) throw error;
-      return (data ?? []) as PatientDiaryGuidelineRow[];
+      if (error && !isMissingCoachGoalsTableError(error)) throw error;
+      return error ? [] : ((data ?? []) as PatientDiaryGuidelineRow[]);
     },
   });
   const coachBullets = useMemo(() => {
