@@ -4,11 +4,13 @@ export const TRAINING_EMBED_CHROME_SOURCE = "ccg-training-embed-chrome" as const
 
 export type TrainingEmbedChromeMessage =
   | { source: typeof TRAINING_EMBED_CHROME_SOURCE; workoutActive: boolean }
-  | { source: typeof TRAINING_EMBED_CHROME_SOURCE; resetInputZoom: true };
+  | { source: typeof TRAINING_EMBED_CHROME_SOURCE; resetInputZoom: true }
+  | { source: typeof TRAINING_EMBED_CHROME_SOURCE; workoutLogged: true };
 
 export type ParsedTrainingEmbedChromeMessage =
   | { kind: "workoutActive"; workoutActive: boolean }
-  | { kind: "resetInputZoom" };
+  | { kind: "resetInputZoom" }
+  | { kind: "workoutLogged" };
 
 export function originFromPartnerUrl(url: string): string {
   try {
@@ -29,6 +31,9 @@ export function parseTrainingEmbedChromeMessage(
   if (message.source !== TRAINING_EMBED_CHROME_SOURCE) return null;
   if ("resetInputZoom" in message && message.resetInputZoom === true) {
     return { kind: "resetInputZoom" };
+  }
+  if ("workoutLogged" in message && message.workoutLogged === true) {
+    return { kind: "workoutLogged" };
   }
   if (typeof message.workoutActive === "boolean") {
     return { kind: "workoutActive", workoutActive: message.workoutActive };

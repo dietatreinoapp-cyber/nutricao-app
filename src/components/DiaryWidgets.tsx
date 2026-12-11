@@ -21,6 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { fmt, macrosFor, sumMacros, type Macros } from "@/lib/nutrition";
 import { ACTIVITIES_MET, adjustedLogItems, billableMinutes, rescaleLoggedItem, remainingKcal, toISODate, workoutKcal } from "@/lib/diary";
 import { useTrainingEmbedChrome } from "@/components/TrainingEmbedChrome";
+import { TRAINING_DIARY_URL } from "@/lib/partner-apps";
+import { originFromPartnerUrl, parseTrainingEmbedChromeMessage } from "@/lib/training-embed-chrome";
 import {
   buildDiaryPatientMetas,
   diaryMetasCarouselStats,
@@ -1978,11 +1980,31 @@ export function WorkoutSection({
 }) {
   const { workoutActive } = useTrainingEmbedChrome();
   const refresh = useRefresh(patientId, date);
+  const trainingOrigin = useMemo(() => originFromPartnerUrl(TRAINING_DIARY_URL), []);
   const prevWorkoutActive = useRef(workoutActive);
   useEffect(() => {
-    if (prevWorkoutActive.current && !workoutActive) refresh();
+    if (manual) return;
+    const onMessage = (event: MessageEvent) => {
+      const parsed = parseTrainingEmbedChromeMessage(event.data, event.origin, trainingOrigin);
+      if (parsed?.kind === "workoutLogged") refresh();
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [manual, refresh, trainingOrigin]);
+  useEffect(() => {
+    if (manual) return;
+    if (prevWorkoutActive.current && !workoutActive) {
+      refresh();
+      const retrySlow = window.setTimeout(refresh, 3000);
+      const retryLater = window.setTimeout(refresh, 9000);
+      prevWorkoutActive.current = workoutActive;
+      return () => {
+        window.clearTimeout(retrySlow);
+        window.clearTimeout(retryLater);
+      };
+    }
     prevWorkoutActive.current = workoutActive;
-  }, [workoutActive, refresh]);
+  }, [workoutActive, manual, refresh]);
   const yesterday = prevISODate(date);
   const onDateChange = (_next: Date) => {
     refresh();

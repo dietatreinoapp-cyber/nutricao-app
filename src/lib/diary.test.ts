@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyBaseGoal, dayMonthLabel, importedWorkoutMet, isNonCurrentDiaryDate, metFor, relativeDayLabel, remainingKcal, showDiaryTodayJumpButton, workoutKcal } from "./diary";
+import { dailyBaseGoal, dayMonthLabel, importedWorkoutMet, importedWorkoutMetFromSession, isNonCurrentDiaryDate, metFor, relativeDayLabel, remainingKcal, showDiaryTodayJumpButton, workoutKcal } from "./diary";
 
 describe("diário", () => {
   const thu = new Date(2026, 9, 22);
@@ -57,6 +57,10 @@ describe("diário", () => {
     expect(importedWorkoutMet("Cardio")).toBeNull();
     expect(importedWorkoutMet("Outra atividade", 7.5)).toBe(7.5);
     expect(importedWorkoutMet("Outra atividade", 0)).toBeNull();
+  });
+  it("sessão de força do app de treino usa MET de musculação", () => {
+    expect(importedWorkoutMetFromSession("Treino A", undefined, { kind: "strength", exercises: [] })).toBe(6);
+    expect(importedWorkoutMetFromSession("Peito", undefined, { exercises: [{ name: "Supino", sets: [] }] })).toBe(6);
   });
 });
 

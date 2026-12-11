@@ -21,6 +21,16 @@ describe("parseTrainingEmbedChromeMessage", () => {
     ).toEqual({ kind: "workoutActive", workoutActive: false });
   });
 
+  it("accepts workout logged signals from the training origin", () => {
+    expect(
+      parseTrainingEmbedChromeMessage(
+        { source: TRAINING_EMBED_CHROME_SOURCE, workoutLogged: true },
+        allowed,
+        allowed,
+      ),
+    ).toEqual({ kind: "workoutLogged" });
+  });
+
   it("accepts zoom reset requests from the training origin", () => {
     expect(
       parseTrainingEmbedChromeMessage(
