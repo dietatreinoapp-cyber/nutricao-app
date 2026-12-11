@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   buildDiaryPatientMetas,
+  coachMetasToDiaryItems,
   diaryMetasCarouselStats,
   estimatedDailyKcal,
   healthStatus,
   calendarDateInSaoPaulo,
   isMonday,
+  mergeDiaryPatientMetas,
   trainingWeek,
   weekStart,
   weeklyMetasGoals,
@@ -69,6 +71,29 @@ describe("monitoring rules", () => {
     expect(m.dieta.find((x) => x.id === "no-skip-week")?.status).toBe("failed");
     expect(m.treino.find((x) => x.id === "workout-week")?.status).toBe("pending");
     expect(diaryMetasCarouselStats(m)).toMatchObject({ dietDone: 3, dietGoal: 5, workoutDone: 0, workoutGoal: 1, achieved: 3, total: 6 });
+  });
+  it("merges coach metas and excludes them from carousel totals", () => {
+    const auto = buildDiaryPatientMetas({
+      today: "2026-11-05",
+      serviceType: "treino",
+      weightKg: null,
+      weightGoalTargetKg: null,
+      weightGoalWeeklyKg: null,
+      monthWeightDeltaKg: null,
+      waterGoalMl: 0,
+      todayWaterMl: 0,
+      todayFatG: 0,
+      fatTargetG: 0,
+      plannedMealsPerDay: 0,
+      mealLogCountByDate: {},
+      workoutDates: ["2026-11-03"],
+    });
+    const coach = coachMetasToDiaryItems([
+      { id: "a", category: "treino", period: "dia", body: "Alongar 10min", sort_order: 0 },
+    ]);
+    const merged = mergeDiaryPatientMetas(auto, { dieta: [], treino: coach });
+    expect(merged.treino).toHaveLength(2);
+    expect(diaryMetasCarouselStats(merged)).toMatchObject({ workoutGoal: 1, total: 1 });
   });
   it("strength capped at 60 minutes, cardio not", () => {
     expect(billableMinutes("Musculação", 90)).toBe(60);

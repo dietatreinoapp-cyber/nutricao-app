@@ -7,6 +7,7 @@ import { WaterGoal } from "@/components/WaterGoal";
 import { ProgressHistory } from "@/components/ProgressHistory";
 import { WorkoutProgress } from "@/components/WorkoutProgress";
 import { CheckinHistory, FinancialTab } from "@/components/FinancialTab";
+import { PatientDiaryCoachGoals } from "@/components/PatientDiaryCoachGoals";
 
 type Patient = Parameters<typeof PhysicalAssessment>[0]["patient"];
 
@@ -34,6 +35,7 @@ export function ProfileTabs({ patient, isProfessional }: { patient: Patient; isP
       </div>
       {tab === "geral" && isProfessional && (
         <div className="space-y-6">
+          <PatientDiaryCoachGoals patientId={patient.id} />
           {isProfessional && <WeightEntry patient={patient} trainer />}
           <WeightGoal patient={patient} canEdit={isProfessional} />
           <WaterGoal patientId={patient.id} canEdit={isProfessional} />

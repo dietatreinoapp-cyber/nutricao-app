@@ -25,11 +25,16 @@ import { TRAINING_DIARY_URL } from "@/lib/partner-apps";
 import { originFromPartnerUrl, parseTrainingEmbedChromeMessage } from "@/lib/training-embed-chrome";
 import {
   buildDiaryPatientMetas,
+  coachGuidelineBullets,
+  coachMetasToDiaryItems,
   diaryMetasCarouselStats,
+  mergeDiaryPatientMetas,
   weeklyMetasGoals,
   weekStart,
   type DiaryMetaStatus,
   type DiaryPatientMeta,
+  type PatientDiaryGuidelineRow,
+  type PatientDiaryMetaRow,
 } from "@/lib/monitoring";
 import { foodFromLogItem, isOtherDrinkLog, OTHER_DRINK_LOG_SOURCE, recipeToLogItems, toLogItems, withRecipe, type Food, type LogItem, type MealLog, type PlanItem, type RecipeInfo, type RecipeOption } from "@/lib/diary-log";
 import { PatientMealOptions, type SnackLink } from "@/components/PatientMealOptions";
@@ -506,14 +511,16 @@ function useDiaryPatientMetas(input: DiaryPatientMetasInput) {
     enabled: !!patientId,
     queryKey: diaryPatientMetasQueryKey(input),
     queryFn: async () => {
-      const [meals, workouts, weights] = await Promise.all([
+      const [meals, workouts, weights, coachMetaRes] = await Promise.all([
         db.from("daily_meal_logs").select("log_date").eq("patient_id", patientId).gte("log_date", monday).lte("log_date", date),
         db.from("workout_logs").select("log_date").eq("patient_id", patientId).gte("log_date", monday).lte("log_date", date),
         db.from("weight_logs").select("logged_on, weight_kg").eq("patient_id", patientId).gte("logged_on", monthStart).lte("logged_on", date).order("logged_on"),
+        db.from("patient_diary_metas").select("id, category, period, body, sort_order").eq("patient_id", patientId).order("sort_order").order("created_at"),
       ]);
       if (meals.error) throw meals.error;
       if (workouts.error) throw workouts.error;
       if (weights.error) throw weights.error;
+      if (coachMetaRes.error) throw coachMetaRes.error;
       const mealLogCountByDate: Record<string, number> = {};
       for (const row of meals.data ?? []) {
         mealLogCountByDate[row.log_date] = (mealLogCountByDate[row.log_date] ?? 0) + 1;
@@ -522,7 +529,7 @@ function useDiaryPatientMetas(input: DiaryPatientMetasInput) {
       const firstMonth = monthRows[0] ? Number(monthRows[0].weight_kg) : null;
       const monthWeightDeltaKg =
         weightKg != null && firstMonth != null ? weightKg - firstMonth : null;
-      return buildDiaryPatientMetas({
+      const auto = buildDiaryPatientMetas({
         today: date,
         serviceType,
         weightKg,
@@ -536,6 +543,12 @@ function useDiaryPatientMetas(input: DiaryPatientMetasInput) {
         plannedMealsPerDay: mealsCount,
         mealLogCountByDate,
         workoutDates: (workouts.data ?? []).map((r: { log_date: string }) => r.log_date),
+      });
+      const coachRows = (coachMetaRes.data ?? []) as PatientDiaryMetaRow[];
+      const coachItems = coachMetasToDiaryItems(coachRows);
+      return mergeDiaryPatientMetas(auto, {
+        dieta: coachItems.filter((m) => m.category === "dieta"),
+        treino: coachItems.filter((m) => m.category === "treino"),
       });
     },
   });
@@ -704,7 +717,7 @@ export function DiaryPesoMetasCard({
   );
 }
 
-export function DiaryPesoDiretrizesCard({ diet }: { diet: DiaryDietGuidelines }) {
+export function DiaryPesoDiretrizesCard({ patientId, diet }: { patientId: string; diet: DiaryDietGuidelines }) {
   const [mode, setMode] = useState<"dieta" | "treino">("dieta");
   const fetchTreino = useServerFn(getPatientTrainingGuidelineItems);
   const { data: treinoData, isLoading: treinoLoading, isFetching: treinoFetching } = useQuery({
@@ -712,11 +725,35 @@ export function DiaryPesoDiretrizesCard({ diet }: { diet: DiaryDietGuidelines })
     queryFn: () => fetchTreino(),
     staleTime: 10 * 60_000,
   });
+  const { data: coachGuidelines } = useQuery({
+    enabled: !!patientId,
+    queryKey: ["patient-diary-guidelines", patientId],
+    queryFn: async () => {
+      const { data, error } = await db
+        .from("patient_diary_guidelines")
+        .select("id, category, body, sort_order")
+        .eq("patient_id", patientId)
+        .order("sort_order")
+        .order("created_at");
+      if (error) throw error;
+      return (data ?? []) as PatientDiaryGuidelineRow[];
+    },
+  });
+  const coachBullets = useMemo(() => {
+    const dieta: string[] = [];
+    const treino: string[] = [];
+    for (const row of coachGuidelines ?? []) {
+      const bullets = coachGuidelineBullets(row.body);
+      if (row.category === "treino") treino.push(...bullets);
+      else dieta.push(...bullets);
+    }
+    return { dieta, treino };
+  }, [coachGuidelines]);
   const dietItems = useMemo(
-    () => dietGuidelineItemsFromFields(diet, diaryGuidelineFieldKeys),
-    [diet],
+    () => [...dietGuidelineItemsFromFields(diet, diaryGuidelineFieldKeys), ...coachBullets.dieta],
+    [diet, coachBullets.dieta],
   );
-  const treinoItems = treinoData?.items ?? [];
+  const treinoItems = useMemo(() => [...(treinoData?.items ?? []), ...coachBullets.treino], [treinoData?.items, coachBullets.treino]);
   const items = mode === "dieta" ? dietItems : treinoItems;
   const treinoBusy = mode === "treino" && (treinoLoading || treinoFetching) && !treinoData;
 
