@@ -2245,8 +2245,13 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
       });
     }
     for (const foodId of favoriteIds) {
-      if (!foodsById.has(foodId) || byFood.has(foodId)) continue;
-      const food = foodsById.get(foodId)!;
+      const existing = byFood.get(foodId);
+      if (existing) {
+        existing.favorite = true;
+        continue;
+      }
+      const food = foodsById.get(foodId);
+      if (!food) continue;
       byFood.set(foodId, { foodId, name: food.name, ml: 0, kcal: 0, favorite: true });
     }
     return [...byFood.values()].sort((a, b) => {
@@ -2255,6 +2260,9 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
       return (a.logId ?? "").localeCompare(b.logId ?? "");
     });
   }, [drinkLogs, favoriteIds, favoriteSet, foodsById]);
+
+  const pinnedRows = useMemo(() => rows.filter((r) => r.favorite), [rows]);
+  const loggedRows = useMemo(() => rows.filter((r) => !r.favorite), [rows]);
 
   const saveDrink = async (food: DrinkFood, ml: number, existingLogId?: string) => {
     if (ml <= 0) {
@@ -2346,49 +2354,62 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
     return [...fav, ...rest];
   }, [beverages, favoriteSet]);
 
+  const renderDrinkRow = (row: (typeof rows)[number]) => {
+    const qtyMuted = row.favorite && row.ml <= 0;
+    return (
+      <li key={row.foodId} className="flex flex-wrap items-center gap-2 gap-y-2">
+        <span className={cn(otherDrinkRowNameClass, "min-w-0 shrink-0 max-w-[42%] truncate sm:max-w-[9rem]")}>{row.name}</span>
+        <input
+          aria-label={`Adicionar ml de ${row.name}`}
+          inputMode="numeric"
+          placeholder="ml"
+          value={rowMl[row.foodId] ?? ""}
+          onChange={(e) => setRowMl((prev) => ({ ...prev, [row.foodId]: e.target.value.replace(/[^0-9]/g, "") }))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void submitRow(row);
+          }}
+          onBlur={() => {
+            if ((rowMl[row.foodId] ?? "").trim()) void submitRow(row);
+          }}
+          className={cn(drinkFieldBox(), "w-[4.25rem] text-center text-[#4e5e59] placeholder:text-[#4e5e59]/60 dark:text-[#F5F1E8] dark:placeholder:text-[#F5F1E8]/60")}
+        />
+        <span className={cn(otherDrinkRowStatsClass, otherDrinkRowQtyClass)}>
+          <span className={cn(qtyMuted && "opacity-60")}>{Math.round(row.ml)}ml</span>
+          {" · "}
+          <span className={otherDrinkRowKcalClass}>{fmt(row.kcal, 0)} kcal</span>
+        </span>
+        <button
+          type="button"
+          aria-label={row.favorite ? "Remover dos favoritos" : "Favoritar bebida"}
+          onClick={() => void toggleFavorite(row.foodId)}
+          className={cn("ml-auto", row.favorite ? "text-[#1D473B] dark:text-[#F25830]" : "text-[#1D473B] dark:text-[#F25830]")}
+        >
+          <Star
+            className={cn("h-6 w-6", row.favorite ? "fill-current stroke-current" : "fill-none stroke-current")}
+            strokeWidth={row.favorite ? 0 : 2}
+          />
+        </button>
+      </li>
+    );
+  };
+
   return (
     <section className="rounded-3xl border border-[#4e5e59] bg-[#fdfbf8] p-5 dark:border-[#51322c] dark:bg-[#2b2b2b]">
       <h2 className="font-display text-xl font-medium text-[#191919] dark:text-[#F5F1E8]">Outras bebidas</h2>
 
-      {rows.length > 0 && (
-        <ul className="mt-4 divide-y divide-[#4e5e59] rounded-lg dark:divide-[#51322c] [&>li:first-child]:pt-0 [&>li]:py-3">
-          {rows.map((row) => (
-            <li key={row.foodId} className="flex flex-wrap items-center gap-2 gap-y-2">
-              <span className={cn(otherDrinkRowNameClass, "min-w-0 shrink-0 max-w-[42%] truncate sm:max-w-[9rem]")}>{row.name}</span>
-              <input
-                aria-label={`Adicionar ml de ${row.name}`}
-                inputMode="numeric"
-                placeholder="ml"
-                value={rowMl[row.foodId] ?? ""}
-                onChange={(e) => setRowMl((prev) => ({ ...prev, [row.foodId]: e.target.value.replace(/[^0-9]/g, "") }))}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void submitRow(row);
-                }}
-                onBlur={() => {
-                  if ((rowMl[row.foodId] ?? "").trim()) void submitRow(row);
-                }}
-                className={cn(drinkFieldBox(), "w-[4.25rem] text-center text-[#4e5e59] placeholder:text-[#4e5e59]/60 dark:text-[#F5F1E8] dark:placeholder:text-[#F5F1E8]/60")}
-              />
-              <span className={cn(otherDrinkRowStatsClass, otherDrinkRowQtyClass, !row.ml && "opacity-60")}>
-                {Math.round(row.ml)}ml ·{" "}
-                <span className={otherDrinkRowKcalClass}>{fmt(row.kcal, 0)} kcal</span>
-              </span>
-              <button
-                type="button"
-                aria-label={row.favorite ? "Remover dos favoritos" : "Favoritar bebida"}
-                onClick={() => void toggleFavorite(row.foodId)}
-                className={cn("ml-auto", row.favorite ? otherDrinkRowQtyClass : "text-[#1D473B] dark:text-[#F25830]")}
-              >
-                <Star
-                  className={cn(
-                    "h-6 w-6",
-                    row.favorite ? "fill-current stroke-current" : "fill-none stroke-current",
-                  )}
-                  strokeWidth={row.favorite ? 0 : 2}
-                />
-              </button>
-            </li>
-          ))}
+      {pinnedRows.length > 0 && (
+        <ul className="mt-4 divide-y divide-[#4e5e59] dark:divide-[#51322c] [&>li:first-child]:pt-0 [&>li]:py-3">
+          {pinnedRows.map(renderDrinkRow)}
+        </ul>
+      )}
+      {loggedRows.length > 0 && (
+        <ul
+          className={cn(
+            "divide-y divide-[#4e5e59] dark:divide-[#51322c] [&>li:first-child]:pt-0 [&>li]:py-3",
+            pinnedRows.length ? "mt-2" : "mt-4",
+          )}
+        >
+          {loggedRows.map(renderDrinkRow)}
         </ul>
       )}
 
