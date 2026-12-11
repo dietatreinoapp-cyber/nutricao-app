@@ -2312,18 +2312,29 @@ export function HydrationCard({ patientId, date, water, goal }: { patientId: str
   const [custom, setCustom] = useState("");
   const [quickMl, saveQuickMl] = useWaterQuickMl();
   const [editingQuick, setEditingQuick] = useState(false);
+  const [quickAddMarked, setQuickAddMarked] = useState(false);
   const [quickDraft, setQuickDraft] = useState("");
   const quickInputRef = useRef<HTMLInputElement>(null);
+  const quickEditScrollRef = useRef<number | null>(null);
   useEffect(() => setAdded([]), [date]);
   useEffect(() => {
     const openQuickEdit = () => {
       setQuickDraft(String(quickMl));
-      setEditingQuick(true);
+      setQuickAddMarked(true);
+      setEditingQuick(false);
       document.querySelector('[data-tour="agua-card"]')?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      window.requestAnimationFrame(() => quickInputRef.current?.focus());
+      if (quickEditScrollRef.current != null) window.clearTimeout(quickEditScrollRef.current);
+      quickEditScrollRef.current = window.setTimeout(() => {
+        quickEditScrollRef.current = null;
+        setEditingQuick(true);
+        window.requestAnimationFrame(() => quickInputRef.current?.focus());
+      }, 320);
     };
     window.addEventListener(WATER_QUICK_EDIT_EVT, openQuickEdit);
-    return () => window.removeEventListener(WATER_QUICK_EDIT_EVT, openQuickEdit);
+    return () => {
+      window.removeEventListener(WATER_QUICK_EDIT_EVT, openQuickEdit);
+      if (quickEditScrollRef.current != null) window.clearTimeout(quickEditScrollRef.current);
+    };
   }, [quickMl]);
   const set = async (v: number) => {
     try { await upsertJournal(patientId, date, { water_ml: Math.max(0, v) }); refresh(); } catch (e) { toast.error((e as Error).message); }
@@ -2339,14 +2350,17 @@ export function HydrationCard({ patientId, date, water, goal }: { patientId: str
   };
   const submitCustom = () => { resetZoom(); const ml = Math.round(Number(custom.replace(",", "."))); setCustom(""); if (ml > 0) add(ml); };
   const commitQuickEdit = () => {
+    resetZoom();
     const n = parseWaterQuick(quickDraft);
     if (!n) {
       toast.error("Informe um valor entre 50 e 5000 ml");
       setEditingQuick(false);
+      setQuickAddMarked(false);
       return;
     }
     saveQuickMl(n);
     setEditingQuick(false);
+    setQuickAddMarked(false);
     toast.success(`Botão rápido: +${n} ml`);
   };
   const pct = goal ? Math.min(100, (water / goal) * 100) : 0;
@@ -2362,23 +2376,34 @@ export function HydrationCard({ patientId, date, water, goal }: { patientId: str
       <div className="mt-6 flex items-center gap-2.5">
         <input aria-label="Quantidade em ml" inputMode="numeric" placeholder="ml" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^0-9]/g, ""))} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} onBlur={submitCustom}
           className={pill + " text-center outline-none placeholder:text-[#191919]/60 dark:placeholder:text-[#F5F1E8]/60"} />
-        {editingQuick ? (
-          <input
-            ref={quickInputRef}
-            aria-label="Quantidade do botão rápido em ml"
-            inputMode="numeric"
-            value={quickDraft}
-            onChange={(e) => setQuickDraft(e.target.value.replace(/[^0-9]/g, ""))}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") setEditingQuick(false);
-            }}
-            onBlur={commitQuickEdit}
-            className={pill + " text-center outline-none ring-2 ring-[#F5F1E8] dark:ring-[#191919]"}
-          />
-        ) : (
-          <button type="button" className={pill} onClick={() => add(quickMl)}>+{quickMl} ml</button>
-        )}
+        <div
+          className={cn(
+            "shrink-0 rounded-lg transition-[box-shadow]",
+            (editingQuick || quickAddMarked) && "ring-2 ring-[#F25830] ring-offset-2 ring-offset-[#1D473B] dark:ring-[#1D473B] dark:ring-offset-[#F25830]",
+          )}
+        >
+          {editingQuick ? (
+            <input
+              ref={quickInputRef}
+              aria-label="Quantidade do botão rápido em ml"
+              inputMode="numeric"
+              value={quickDraft}
+              onChange={(e) => setQuickDraft(e.target.value.replace(/[^0-9]/g, ""))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Escape") {
+                  resetZoom();
+                  setEditingQuick(false);
+                  setQuickAddMarked(false);
+                }
+              }}
+              onBlur={commitQuickEdit}
+              className={pill + " text-base text-center outline-none"}
+            />
+          ) : (
+            <button type="button" className={pill} onClick={() => add(quickMl)}>+{quickMl} ml</button>
+          )}
+        </div>
         <button type="button" className="h-9 w-[4.75rem] rounded-lg bg-[#F25830] font-display text-sm text-[#F5F1E8] dark:bg-[#1D473B]" onClick={() => add(Math.max(0, goal - water))}>Meta</button>
         <div className="ml-auto flex items-center gap-3">
           <button type="button" aria-label="Desfazer" disabled={!water} onClick={undo} className="text-[#F25830] disabled:opacity-40 dark:text-[#1D473B]"><Undo2 className="h-6 w-6" /></button>
