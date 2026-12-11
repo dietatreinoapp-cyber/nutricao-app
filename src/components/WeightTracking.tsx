@@ -18,7 +18,7 @@ const br = (d: string) => d.split("-").reverse().join("/");
 
 type P = { id: string; weight_kg: number | null };
 type Goal = { weight_goal_weekly_kg: number | null; weight_goal_start_kg: number | null; weight_goal_start_date: string | null; weight_goal_end_date: string | null; weight_goal_target_kg: number | null };
-type Log = { id: string; logged_on: string; weight_kg: number };
+type Log = { id: string; logged_on: string; weight_kg: number; created_by?: string | null; created_at?: string };
 const EMPTY_GOAL: Goal = { weight_goal_weekly_kg: null, weight_goal_start_kg: null, weight_goal_start_date: null, weight_goal_end_date: null, weight_goal_target_kg: null };
 const num = (v: string) => parseFloat(v.replace(",", "."));
 const weeksBetween = (a: string, b: string) => (new Date(`${b}T12:00:00`).getTime() - new Date(`${a}T12:00:00`).getTime()) / (7 * 86400000);
@@ -194,14 +194,22 @@ export function WeightGoal({
 
 function useLogs(id: string, enabled = true) {
   return useQuery({
-    enabled,
+    enabled: enabled && !!id,
     queryKey: ["weight-logs", id],
     queryFn: async (): Promise<Log[]> => {
-      const { data, error } = await db.from("weight_logs").select("id, logged_on, weight_kg").eq("patient_id", id).order("logged_on");
+      const { data, error } = await db
+        .from("weight_logs")
+        .select("id, logged_on, weight_kg, created_by, created_at")
+        .eq("patient_id", id)
+        .order("logged_on", { ascending: true });
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as Log[];
     },
   });
+}
+
+function validWeightLogs(logs: Log[]): Log[] {
+  return logs.filter((l) => Number(l.weight_kg) > 0);
 }
 
 export function WeightEntry({ patient, date: dateProp, trainer = false }: { patient: P; date?: string; trainer?: boolean }) {
@@ -223,7 +231,6 @@ export function WeightEntry({ patient, date: dateProp, trainer = false }: { pati
     setWeight("");
     toast.success(existed ? "Peso do dia atualizado" : "Peso registrado");
     refresh();
-    qc.invalidateQueries({ queryKey: ["weight-history", patient.id] });
     qc.invalidateQueries({ queryKey: ["patients"] });
     qc.invalidateQueries({ queryKey: ["patient"] });
   };
@@ -259,18 +266,19 @@ export function WeightEntry({ patient, date: dateProp, trainer = false }: { pati
 }
 
 function buildWeightProgressInputs(logs: Log[], goal: Goal | undefined): DiaryProgressInput[] {
+  const valid = validWeightLogs(logs);
   const weekly = goal?.weight_goal_weekly_kg;
-  const baseDate = goal?.weight_goal_start_date ?? logs[0]?.logged_on;
-  const baseKg = goal?.weight_goal_start_kg ?? logs[0]?.weight_kg;
+  const baseDate = goal?.weight_goal_start_date ?? valid[0]?.logged_on;
+  const baseKg = goal?.weight_goal_start_kg ?? valid[0]?.weight_kg;
   const metas = new Map<string, number>();
   if (weekly != null && baseDate && baseKg != null) {
     const start = new Date(`${baseDate}T12:00:00`).getTime();
-    for (const l of logs) {
+    for (const l of valid) {
       const days = (new Date(`${l.logged_on}T12:00:00`).getTime() - start) / 86400000;
       metas.set(l.logged_on, Math.round((Number(baseKg) + Number(weekly) * (days / 7)) * 10) / 10);
     }
   }
-  return logs.map((l) => ({
+  return valid.map((l) => ({
     date: l.logged_on,
     value: Number(l.weight_kg),
     meta: metas.get(l.logged_on) ?? null,
@@ -295,8 +303,17 @@ export function WeightChart({
   embedded?: boolean;
 }) {
   const { data: goal } = useGoal(patient.id);
-  const { data: logs = [], isError: logsError, error: logsErr } = useLogs(patient.id);
+  const { data: logs = [], isLoading: logsLoading, isError: logsError, error: logsErr } = useLogs(patient.id);
+  const validLogs = validWeightLogs(logs);
+  const chartLoading = (
+    <div
+      className={cn("min-h-32 animate-pulse rounded-lg bg-muted/30", diary ? "h-72 sm:h-80" : "h-64")}
+      aria-busy="true"
+      aria-label="Carregando progressão do peso"
+    />
+  );
   if (diary && diaryBalanceProgress) {
+    if (logsLoading) return chartLoading;
     if (logsError) {
       return (
         <p className={cn("text-base text-destructive", inSlide ? "mt-0" : "mt-6")}>
@@ -317,13 +334,13 @@ export function WeightChart({
     );
   }
   const weekly = goal?.weight_goal_weekly_kg;
-  const baseDate = goal?.weight_goal_start_date ?? logs[0]?.logged_on;
-  const baseKg = goal?.weight_goal_start_kg ?? logs[0]?.weight_kg;
+  const baseDate = goal?.weight_goal_start_date ?? validLogs[0]?.logged_on;
+  const baseKg = goal?.weight_goal_start_kg ?? validLogs[0]?.weight_kg;
   const byDate = new Map<string, { data: string; Peso?: number; Meta?: number }>();
-  for (const l of logs) byDate.set(l.logged_on, { data: br(l.logged_on).slice(0, 5), Peso: Number(l.weight_kg) });
-  if (weekly != null && baseDate && baseKg != null) {
+  for (const l of validLogs) byDate.set(l.logged_on, { data: br(l.logged_on).slice(0, 5), Peso: Number(l.weight_kg) });
+  if (weekly != null && baseDate && baseKg != null && validLogs.length > 0) {
     const start = new Date(`${baseDate}T12:00:00`).getTime();
-    const lastLog = logs.length ? new Date(`${logs[logs.length - 1]!.logged_on}T12:00:00`).getTime() : start;
+    const lastLog = new Date(`${validLogs[validLogs.length - 1]!.logged_on}T12:00:00`).getTime();
     const goalEnd = goal?.weight_goal_end_date ? new Date(`${goal.weight_goal_end_date}T12:00:00`).getTime() : start + 12 * 7 * 86400000;
     const end = Math.max(lastLog, goalEnd);
     for (let t = start; t <= end; t += 7 * 86400000) {
@@ -333,12 +350,13 @@ export function WeightChart({
       if (existing) existing.Meta = meta;
       else byDate.set(isoD, { data: br(isoD).slice(0, 5), Meta: meta });
     }
-    for (const l of logs) {
+    for (const l of validLogs) {
       const days = (new Date(`${l.logged_on}T12:00:00`).getTime() - start) / 86400000;
       byDate.get(l.logged_on)!.Meta = Math.round((Number(baseKg) + Number(weekly) * (days / 7)) * 10) / 10;
     }
   }
   const data = [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v);
+  const hasPeso = data.some((row) => row.Peso != null && Number.isFinite(row.Peso));
   const axisText = diary
     ? { fill: "var(--wc-text)", fontSize: 14, fontFamily: "Work Sans, sans-serif" }
     : undefined;
@@ -354,30 +372,32 @@ export function WeightChart({
     </h2>
   );
   const body =
-    logsError ? (
+    logsLoading ? (
+      chartLoading
+    ) : logsError ? (
       <p className={cn("text-sm", diary ? "text-base text-destructive" : "text-destructive")}>
         Não foi possível carregar os registros de peso{logsErr instanceof Error && logsErr.message ? `: ${logsErr.message}` : "."}
       </p>
-    ) : data.length === 0 ? (
+    ) : !hasPeso ? (
       <p className={cn("text-sm", diary ? "text-base text-[#4e5e59] dark:text-[#965d52]" : "text-muted-foreground")}>
         Nenhum registro de peso ainda.
       </p>
     ) : (
       <div className={cn("min-w-0 w-full max-w-full", diary ? "h-72 sm:h-80" : "h-64")}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height={diary ? 320 : 256} minWidth={0}>
           <LineChart data={data}>
             <CartesianGrid
               strokeDasharray={diary ? undefined : "3 3"}
-              stroke={diary ? "var(--wc-grid)" : "hsl(var(--border))"}
+              stroke={diary ? "var(--wc-grid)" : "var(--border)"}
               strokeLinecap={diary ? "round" : undefined}
             />
-            <XAxis dataKey="data" fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} tickLine={diary ? { stroke: "var(--wc-axis)" } : undefined} />
-            <YAxis domain={["auto", "auto"]} fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : undefined} width={diary ? 54 : undefined} />
+            <XAxis dataKey="data" fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : "var(--muted-foreground)"} tickLine={diary ? { stroke: "var(--wc-axis)" } : undefined} />
+            <YAxis domain={["auto", "auto"]} fontSize={diary ? 14 : 12} tick={axisText} stroke={diary ? "var(--wc-axis)" : "var(--muted-foreground)"} width={diary ? 54 : 48} />
             <Tooltip contentStyle={{ background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)" }} labelStyle={{ color: "var(--popover-foreground)" }} />
             <Legend />
-            <Line type="monotone" dataKey="Peso" stroke={diary ? "var(--wc-bar)" : "var(--primary)"} strokeWidth={2} connectNulls />
+            <Line type="monotone" dataKey="Peso" stroke={diary ? "var(--wc-bar)" : "var(--chart-2)"} strokeWidth={2} connectNulls dot={{ r: 3 }} />
             {weekly != null && (
-              <Line type="monotone" dataKey="Meta" stroke={diary ? "var(--wc-goal)" : "var(--accent)"} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls />
+              <Line type="monotone" dataKey="Meta" stroke={diary ? "var(--wc-goal)" : "var(--chart-1)"} strokeWidth={2} strokeDasharray="5 5" dot={false} connectNulls />
             )}
           </LineChart>
         </ResponsiveContainer>
@@ -417,30 +437,29 @@ type HLog = { id: string; logged_on: string; weight_kg: number; created_by: stri
 
 export function WeightHistory({ patient }: { patient: P }) {
   const qc = useQueryClient();
-  const { data } = useQuery({
-    queryKey: ["weight-history", patient.id],
+  const { data: logs = [], isLoading } = useLogs(patient.id);
+  const { data: userId } = useQuery({
+    queryKey: ["patient-user-id", patient.id],
     queryFn: async () => {
-      const [logs, p] = await Promise.all([
-        db.from("weight_logs").select("id, logged_on, weight_kg, created_by, created_at").eq("patient_id", patient.id).order("logged_on", { ascending: false }),
-        db.from("patients").select("user_id").eq("id", patient.id).maybeSingle(),
-      ]);
-      if (logs.error) throw logs.error;
-      return { logs: (logs.data ?? []) as HLog[], userId: (p.data?.user_id ?? null) as string | null };
+      const { data, error } = await db.from("patients").select("user_id").eq("id", patient.id).maybeSingle();
+      if (error) throw error;
+      return (data?.user_id ?? null) as string | null;
     },
   });
   const [edit, setEdit] = useState<{ id: string; date: string; kg: string } | null>(null);
-  const logs = data?.logs ?? [];
+  const history = [...logs].sort((a, b) => b.logged_on.localeCompare(a.logged_on)) as HLog[];
   const sync = async () => {
     const { data: all } = await db.from("weight_logs").select("logged_on, weight_kg").eq("patient_id", patient.id);
     const w = latestValidWeight(all ?? []);
     if (w != null) await db.from("patients").update({ weight_kg: w }).eq("id", patient.id);
-    for (const k of ["weight-history", "weight-logs", "patients", "patient", "latest-weights"]) qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["weight-logs", "patients", "patient", "latest-weights"]) qc.invalidateQueries({ queryKey: [k] });
+    qc.invalidateQueries({ queryKey: ["weight-logs", patient.id] });
   };
   const save = async () => {
     if (!edit) return;
     const v = num(edit.kg);
     if (!(v > 0)) { toast.error("Informe um peso válido"); return; }
-    if (logs.some((l) => l.id !== edit.id && l.logged_on === edit.date)) { toast.error("Já existe um registro nessa data"); return; }
+    if (history.some((l) => l.id !== edit.id && l.logged_on === edit.date)) { toast.error("Já existe um registro nessa data"); return; }
     const { error } = await db.from("weight_logs").update({ logged_on: edit.date, weight_kg: v }).eq("id", edit.id);
     if (error) { toast.error(error.message); return; }
     setEdit(null); toast.success("Registro atualizado"); await sync();
@@ -451,13 +470,13 @@ export function WeightHistory({ patient }: { patient: P }) {
     if (error) { toast.error(error.message); return; }
     toast.success("Registro apagado"); await sync();
   };
-  const origin = (l: HLog) => (l.created_by && l.created_by === data?.userId ? "Paciente" : l.created_by ? "Treinador" : "Sistema");
+  const origin = (l: HLog) => (l.created_by && l.created_by === userId ? "Paciente" : l.created_by ? "Treinador" : "Sistema");
   return (
     <section className="rounded-lg border p-4 space-y-3">
       <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Scale className="h-5 w-5 text-primary" />Histórico de pesagens</h2>
-      {logs.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum registro.</p> : (
+      {isLoading ? <p className="text-sm text-muted-foreground">Carregando registros...</p> : history.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum registro.</p> : (
         <div className="max-h-96 overflow-y-auto divide-y rounded-md border">
-          {logs.map((l) => (
+          {history.map((l) => (
             <div key={l.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
               {edit?.id === l.id ? (
                 <>
