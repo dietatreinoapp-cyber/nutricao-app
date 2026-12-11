@@ -65,6 +65,8 @@ export function DiaryBalanceProgressChart({
   const rows = useMemo(() => aggregateDiaryProgress(points, granularity, mode), [points, granularity, mode]);
   const showMeta = rows.some((r) => r.meta != null);
   const barSize = granularity === "dia" ? 4 : granularity === "semana" ? 10 : 14;
+  const xTicks = useMemo(() => rows.filter((r) => r.tickLabel).map((r) => r.key), [rows]);
+  const tickLabelByKey = useMemo(() => new Map(rows.map((r) => [r.key, r.tickLabel])), [rows]);
 
   return (
     <section className={cn(chartShell, "space-y-3", className)}>
@@ -97,8 +99,10 @@ export function DiaryBalanceProgressChart({
                   tick={tickStyle}
                   stroke="var(--dp-axis)"
                   tickLine={{ stroke: "var(--dp-axis)" }}
+                  ticks={xTicks.length ? xTicks : undefined}
                   interval={0}
-                  tickFormatter={(_, index) => rows[index]?.tickLabel ?? ""}
+                  minTickGap={16}
+                  tickFormatter={(key) => tickLabelByKey.get(String(key)) ?? ""}
                 />
                 <YAxis tick={tickStyle} stroke="var(--dp-axis)" tickLine={{ stroke: "var(--dp-axis)" }} width={44} />
                 <Tooltip {...tooltipStyle} />
