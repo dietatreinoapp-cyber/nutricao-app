@@ -200,6 +200,7 @@ export function MetasCard({
   dietGoal,
   workoutDone,
   workoutGoal,
+  refreshing,
 }: {
   achieved: number;
   total: number;
@@ -207,9 +208,10 @@ export function MetasCard({
   dietGoal: number;
   workoutDone: number;
   workoutGoal: number;
+  refreshing?: boolean;
 }) {
   return (
-    <section className={cn(diaryHeroCard, "p-7 sm:p-8")} data-tour="metas-hero-card">
+    <section className={cn(diaryHeroCard, "p-7 sm:p-8", refreshing && "opacity-90")} data-tour="metas-hero-card" aria-busy={refreshing}>
       <h2 className={`font-display text-3xl font-medium leading-none sm:text-[2rem] ${diaryHeroText}`}>Metas</h2>
       <div className="mt-7 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:mt-8 sm:gap-5">
         {dietGoal > 0 ? (
@@ -454,23 +456,49 @@ type DiaryPatientMetasInput = {
   };
 };
 
-function useDiaryPatientMetas({
-  patientId,
-  date,
-  serviceType,
-  diet,
-  consumedToday,
-  mealsCount,
-  todayWaterMl,
-  waterGoalMl: waterGoal,
-  weightKg,
-  weightGoals,
-}: DiaryPatientMetasInput) {
+function diaryPatientMetasQueryKey(input: DiaryPatientMetasInput) {
+  const monday = weekStart(input.date);
+  const monthStart = `${input.date.slice(0, 7)}-01`;
+  const { consumedToday, weightGoals, diet } = input;
+  return [
+    "diary-patient-metas",
+    input.patientId,
+    monday,
+    input.date,
+    monthStart,
+    input.serviceType ?? "",
+    input.mealsCount,
+    input.todayWaterMl,
+    input.waterGoalMl,
+    input.weightKg,
+    weightGoals.weight_goal_target_kg,
+    weightGoals.weight_goal_weekly_kg,
+    consumedToday.kcal,
+    consumedToday.carbs,
+    consumedToday.protein,
+    consumedToday.fat,
+    Number(diet?.target_fat ?? 0),
+  ] as const;
+}
+
+function useDiaryPatientMetas(input: DiaryPatientMetasInput) {
+  const {
+    patientId,
+    date,
+    serviceType,
+    diet,
+    consumedToday,
+    mealsCount,
+    todayWaterMl,
+    waterGoalMl: waterGoal,
+    weightKg,
+    weightGoals,
+  } = input;
   const monday = weekStart(date);
   const monthStart = `${date.slice(0, 7)}-01`;
   return useQuery({
     enabled: !!patientId,
-    queryKey: ["diary-patient-metas", patientId, monday, date, monthStart],
+    queryKey: diaryPatientMetasQueryKey(input),
     queryFn: async () => {
       const [meals, workouts, weights] = await Promise.all([
         db.from("daily_meal_logs").select("log_date").eq("patient_id", patientId).gte("log_date", monday).lte("log_date", date),
@@ -539,7 +567,7 @@ function DiaryMetasPanel({
   });
   const pill = (active: boolean) =>
     cn("h-10 flex-1 rounded-full font-sans text-sm font-normal transition-colors", active ? diaryPillActive : diaryPillIdle);
-  const { data, isLoading } = useDiaryPatientMetas({
+  const { data, isPending, isFetching } = useDiaryPatientMetas({
     patientId,
     date,
     serviceType,
@@ -556,7 +584,7 @@ function DiaryMetasPanel({
   const showTreino = weeklyMetasGoals(serviceType).workoutGoal > 0;
   const showDieta = weeklyMetasGoals(serviceType).dietGoal > 0 || goals.dieta.length > 0;
 
-  if (isLoading) {
+  if (isPending && !data) {
     return <div className="min-h-[6rem] animate-pulse rounded-lg bg-muted/30" aria-busy="true" aria-label="Carregando metas" />;
   }
 
@@ -573,7 +601,7 @@ function DiaryMetasPanel({
         </div>
       ) : null}
       {list.length ? (
-        <ul className="divide-y divide-[#4e5e59]/40 dark:divide-[#51322c]">
+        <ul className={cn("divide-y divide-[#4e5e59]/40 dark:divide-[#51322c]", isFetching && "opacity-80")} aria-busy={isFetching}>
           {list.map((meta) => (
             <DiaryMetaRow key={meta.id} meta={meta} />
           ))}
@@ -601,11 +629,16 @@ function DiaryCollapsiblePanel({
   /** Visual alinhado às caixas Dieta/Treino do Histórico (slide Peso). */
   pesoSlide?: boolean;
 }) {
+  const [contentReady, setContentReady] = useState(Boolean(defaultOpen));
+  const lazyMount = Boolean(pesoSlide);
   return (
     <Accordion
       type="single"
       collapsible
       defaultValue={defaultOpen ? panelId : undefined}
+      onValueChange={(value) => {
+        if (lazyMount && value === panelId) setContentReady(true);
+      }}
       className={cn(pesoSlide ? diaryPesoPanelCard : diaryWeightCard, "!py-0")}
     >
       <AccordionItem value={panelId} className="border-0">
@@ -620,7 +653,7 @@ function DiaryCollapsiblePanel({
         </AccordionTrigger>
         <AccordionContent className={cn("space-y-3 pt-0", pesoSlide ? "px-5 pb-5" : "pb-3")}>
           <div className={diaryPanelDivider} />
-          {children}
+          {!lazyMount || contentReady ? children : null}
         </AccordionContent>
       </AccordionItem>
     </Accordion>
@@ -646,7 +679,7 @@ export function DiaryPesoMetasCard({
   weightGoals,
 }: DiaryPatientMetasInput) {
   return (
-    <DiaryCollapsiblePanel title="Metas" panelId="peso-metas" defaultOpen pesoSlide>
+    <DiaryCollapsiblePanel title="Metas" panelId="peso-metas" pesoSlide>
       <div data-tour="metas-card" className="[&_li_p]:text-base [&_li_p]:leading-snug">
         <DiaryMetasPanel
           patientId={patientId}
@@ -682,7 +715,7 @@ export function DiaryPesoDiretrizesCard({ diet }: { diet: DiaryDietGuidelines })
   const treinoBusy = mode === "treino" && (treinoLoading || treinoFetching) && !treinoData;
 
   return (
-    <DiaryCollapsiblePanel title="Diretrizes" panelId="peso-diretrizes" defaultOpen pesoSlide>
+    <DiaryCollapsiblePanel title="Diretrizes" panelId="peso-diretrizes" pesoSlide>
       <div className="space-y-3 [&_li_span]:text-base">
         <div className="flex gap-2">
           <button type="button" className={diaryGuidelinePill(mode === "dieta")} onClick={() => setMode("dieta")}>
@@ -818,7 +851,7 @@ export function DiaryPesoProgressaoCard({
   const pill = (active: boolean) => diaryGuidelinePill(active);
 
   return (
-    <DiaryCollapsiblePanel title="Progressão" panelId="peso-progressao" defaultOpen pesoSlide>
+    <DiaryCollapsiblePanel title="Progressão" panelId="peso-progressao" pesoSlide>
       <div className="space-y-4">
         <div className="flex gap-2">
           <button type="button" className={pill(mode === "dieta")} onClick={() => setMode("dieta")}>
@@ -969,9 +1002,9 @@ export function WeeklyMetasCard({
   emptyAsMessage = false,
   ...input
 }: DiaryPatientMetasInput & { emptyAsMessage?: boolean }) {
-  const { data: metas, isLoading } = useDiaryPatientMetas(input);
+  const { data: metas, isPending, isFetching } = useDiaryPatientMetas(input);
   const data = metas ? diaryMetasCarouselStats(metas) : null;
-  if (isLoading || !data) {
+  if ((isPending && !metas) || !data) {
     return emptyAsMessage ? (
       <div className="min-h-[4rem] animate-pulse rounded-lg bg-muted/30" aria-busy="true" aria-label="Carregando metas da semana" />
     ) : (
@@ -991,6 +1024,7 @@ export function WeeklyMetasCard({
       dietGoal={data.dietGoal}
       workoutDone={data.workoutDone}
       workoutGoal={data.workoutGoal}
+      refreshing={isFetching && !isPending}
     />
   );
 }
