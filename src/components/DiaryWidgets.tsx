@@ -2286,7 +2286,8 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
   const drinkLogs = logs.filter((log) => isOtherDrinkLog(log));
   const [draftFoodId, setDraftFoodId] = useState("");
   const [draftMl, setDraftMl] = useState("");
-  const [rowMl, setRowMl] = useState<Record<string, string>>({});
+  const [editingMlFoodId, setEditingMlFoodId] = useState<string | null>(null);
+  const [editingMlValue, setEditingMlValue] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
 
   const { data: foods = [] } = useQuery({
@@ -2298,7 +2299,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
     () => foods.filter((f) => isBeverageFoodName(f.name) && !isPlainWaterName(f.name)).sort((a, b) => a.name.localeCompare(b.name)),
     [foods],
   );
-  const foodsById = useMemo(() => new Map(beverages.map((f) => [f.id, f])), [beverages]);
+  const foodsById = useMemo(() => new Map(foods.map((f) => [f.id, f as DrinkFood])), [foods]);
 
   const { data: favoriteIds = [] } = useQuery({
     queryKey: ["food-favorites", patientId],
@@ -2336,7 +2337,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
         continue;
       }
       const food = foodsById.get(foodId);
-      if (!food) continue;
+      if (!food || !isBeverageFoodName(food.name) || isPlainWaterName(food.name)) continue;
       byFood.set(foodId, { foodId, name: food.name, ml: 0, kcal: 0, favorite: true, createdAt: "" });
     }
     return [...byFood.values()].sort((a, b) => {
@@ -2346,22 +2347,38 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
     });
   }, [drinkLogs, favoriteIds, favoriteSet, foodsById]);
 
-  const saveDrink = async (food: DrinkFood, ml: number, existingLogId?: string) => {
+  const saveDrink = async (
+    food: DrinkFood,
+    ml: number,
+    opts?: { logId?: string; mode?: "add" | "set" },
+  ) => {
+    const mode = opts?.mode ?? "add";
+    if (mode === "set" && ml <= 0) {
+      const logId = opts?.logId ?? drinkLogs.find((l) => l.items[0]?.food_id === food.id)?.id;
+      if (logId) {
+        const { error } = await db.from("daily_meal_logs").delete().eq("id", logId);
+        if (error) throw error;
+        refresh();
+      }
+      return;
+    }
     if (ml <= 0) {
       toast.error("Informe a quantidade em ml");
       return;
     }
     let totalMl = ml;
-    let logId = existingLogId;
-    if (existingLogId) {
-      const current = drinkLogs.find((l) => l.id === existingLogId);
-      const currentMl = Number(current?.items[0]?.grams) || 0;
-      totalMl = currentMl + ml;
-    } else {
-      const existing = drinkLogs.find((l) => l.items[0]?.food_id === food.id);
-      if (existing) {
-        logId = existing.id;
-        totalMl = (Number(existing.items[0]?.grams) || 0) + ml;
+    let logId = opts?.logId;
+    if (mode === "add") {
+      if (logId) {
+        const current = drinkLogs.find((l) => l.id === logId);
+        const currentMl = Number(current?.items[0]?.grams) || 0;
+        totalMl = currentMl + ml;
+      } else {
+        const existing = drinkLogs.find((l) => l.items[0]?.food_id === food.id);
+        if (existing) {
+          logId = existing.id;
+          totalMl = (Number(existing.items[0]?.grams) || 0) + ml;
+        }
       }
     }
     const macros = macrosFor(food, totalMl);
@@ -2388,10 +2405,17 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
   };
 
   const toggleFavorite = async (foodId: string) => {
+    if (!foodsById.has(foodId)) {
+      toast.error("Esta bebida não está mais no dicionário; não foi possível favoritar.");
+      return;
+    }
     const on = favoriteSet.has(foodId);
     const { error } = on
       ? await db.from("food_favorites").delete().eq("patient_id", patientId).eq("food_id", foodId)
-      : await db.from("food_favorites").insert({ patient_id: patientId, food_id: foodId });
+      : await db.from("food_favorites").upsert(
+          { patient_id: patientId, food_id: foodId },
+          { onConflict: "patient_id,food_id", ignoreDuplicates: true },
+        );
     if (error) {
       toast.error("Não foi possível atualizar favoritos");
       return;
@@ -2416,15 +2440,24 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
     }
   };
 
-  const submitRow = async (row: (typeof rows)[number]) => {
+  const commitMlEdit = async (row: (typeof rows)[number]) => {
     const food = foodsById.get(row.foodId);
-    if (!food) return;
-    const ml = Math.round(Number((rowMl[row.foodId] ?? "").replace(",", ".")));
-    if (ml <= 0) return;
+    if (!food) {
+      toast.error("Bebida não encontrada no dicionário");
+      setEditingMlFoodId(null);
+      return;
+    }
+    const ml = Math.round(Number(editingMlValue.replace(",", ".")));
+    if (ml === Math.round(row.ml)) {
+      setEditingMlFoodId(null);
+      setEditingMlValue("");
+      return;
+    }
     try {
-      await saveDrink(food, ml, row.logId);
-      setRowMl((prev) => ({ ...prev, [row.foodId]: "" }));
-      toast.success("Quantidade atualizada");
+      await saveDrink(food, ml, { logId: row.logId, mode: "set" });
+      setEditingMlFoodId(null);
+      setEditingMlValue("");
+      if (ml > 0) toast.success("Quantidade atualizada");
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -2434,26 +2467,47 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
 
   const renderDrinkRow = (row: (typeof rows)[number]) => {
     const qtyMuted = row.favorite && row.ml <= 0;
+    const editing = editingMlFoodId === row.foodId;
     return (
       <li key={row.foodId} className="flex flex-wrap items-center gap-2 gap-y-2">
         <span className={cn(otherDrinkRowNameClass, "min-w-0 shrink-0 max-w-[42%] truncate sm:max-w-[9rem]")}>{row.name}</span>
-        <input
-          aria-label={`Adicionar ml de ${row.name}`}
-          inputMode="numeric"
-          placeholder="ml"
-          value={rowMl[row.foodId] ?? ""}
-          onChange={(e) => setRowMl((prev) => ({ ...prev, [row.foodId]: e.target.value.replace(/[^0-9]/g, "") }))}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void submitRow(row);
-          }}
-          onBlur={() => {
-            if ((rowMl[row.foodId] ?? "").trim()) void submitRow(row);
-          }}
-          className={cn(drinkFieldBox(), "w-[4.25rem] text-center text-[#4e5e59] placeholder:text-[#4e5e59]/60 dark:text-[#F5F1E8] dark:placeholder:text-[#F5F1E8]/60")}
-        />
-        <span className={cn(otherDrinkRowStatsClass, otherDrinkRowQtyClass)}>
-          <span className={cn(qtyMuted && "opacity-60")}>{Math.round(row.ml)}ml</span>
-          {" · "}
+        <span className={cn(otherDrinkRowStatsClass, "flex min-w-0 items-baseline gap-1")}>
+          {editing ? (
+            <input
+              autoFocus
+              aria-label={`Editar ml de ${row.name}`}
+              inputMode="numeric"
+              value={editingMlValue}
+              onChange={(e) => setEditingMlValue(e.target.value.replace(/[^0-9]/g, ""))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void commitMlEdit(row);
+                if (e.key === "Escape") {
+                  setEditingMlFoodId(null);
+                  setEditingMlValue("");
+                }
+              }}
+              onBlur={() => void commitMlEdit(row)}
+              className={cn(
+                drinkFieldBox(),
+                "w-[4.25rem] text-center tabular-nums text-[#1D473B] dark:text-[#337d68]",
+              )}
+            />
+          ) : (
+            <button
+              type="button"
+              className={cn(otherDrinkRowQtyClass, "rounded px-0.5 underline-offset-2 hover:underline", qtyMuted && "opacity-60")}
+              aria-label={`Editar ${Math.round(row.ml)} ml de ${row.name}`}
+              onClick={() => {
+                setEditingMlFoodId(row.foodId);
+                setEditingMlValue(row.ml > 0 ? String(Math.round(row.ml)) : "");
+              }}
+            >
+              {Math.round(row.ml)}ml
+            </button>
+          )}
+          <span className={otherDrinkRowQtyClass} aria-hidden>
+            {" · "}
+          </span>
           <span className={otherDrinkRowKcalClass}>{fmt(row.kcal, 0)} kcal</span>
         </span>
         <button
