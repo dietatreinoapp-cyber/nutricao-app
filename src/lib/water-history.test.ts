@@ -28,8 +28,8 @@ describe("water chart axis", () => {
   it("usa escala padrão até 5.000 ml em passos de 1.000", () => {
     expect(waterChartYMaxMl(3200)).toBe(5000);
     expect(waterChartYTicks(3200)).toEqual([0, 1000, 2000, 3000, 4000, 5000]);
-    expect(formatWaterChartYTick(0)).toBe("0 ml");
-    expect(formatWaterChartYTick(1000)).toBe("1.000 ml");
+    expect(formatWaterChartYTick(0)).toBe("0\u00a0ml");
+    expect(formatWaterChartYTick(1000)).toBe("1.000\u00a0ml");
   });
 
   it("estende o topo quando o consumo ou a meta passam de 5 L", () => {
