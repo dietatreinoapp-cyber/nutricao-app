@@ -94,7 +94,7 @@ export function DiaryCarousel({
       </div>
       <div
         ref={viewportRef}
-        className={cn("min-w-0", fluidActive ? "overflow-visible" : "overflow-hidden")}
+        className={cn("min-w-0 overflow-x-hidden", fluidActive ? "overflow-y-visible" : "overflow-y-hidden")}
         style={fluidActive ? undefined : { height, transition: "height 200ms ease" }}
         {...(fluidActive
           ? {}
@@ -112,7 +112,10 @@ export function DiaryCarousel({
           {slides.map((s, i) => (
             <div
               key={s.key}
-              className="relative min-w-0 shrink-0 grow-0 overflow-x-hidden"
+              className={cn(
+                "relative min-w-0 shrink-0 grow-0 overflow-x-hidden",
+                fluidActive && i !== active && "invisible",
+              )}
               style={{ width: `${slideShare}%` }}
               aria-hidden={i !== active}
               // Keep off-screen tabs from stealing clicks (and leaking absolute UI).
