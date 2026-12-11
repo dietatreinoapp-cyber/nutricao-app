@@ -151,8 +151,7 @@ export function DiaryHistoryCalendar({
             weekday: "flex-1 font-sans text-sm font-normal text-hero-foreground/60",
             week: "mt-1 flex w-full",
             day: "group/day relative flex flex-1 items-center justify-center aspect-square h-full p-0 text-center font-sans text-base text-hero-foreground",
-            today:
-              "rounded-xl bg-accent text-primary-foreground data-[selected=true]:rounded-xl dark:bg-hero-fill",
+            today: "rounded-xl",
             day_button:
               "mx-auto rounded-xl font-sans text-base text-hero-foreground hover:bg-hero-foreground/10 hover:text-hero-foreground data-[selected-single=true]:rounded-xl data-[selected-single=true]:bg-accent data-[selected-single=true]:text-primary-foreground dark:data-[selected-single=true]:bg-hero-fill dark:data-[selected-single=true]:text-primary-foreground",
           }}
