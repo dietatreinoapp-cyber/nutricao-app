@@ -125,6 +125,20 @@ export type PatientDiaryGuidelineRow = {
 const MAX_COACH_METAS = 24;
 const MAX_COACH_GUIDELINES = 24;
 
+/** True when Supabase has not received the patient_diary_* migration yet. */
+export function isMissingCoachGoalsTableError(error: { message?: string; code?: string } | null | undefined) {
+  if (!error) return false;
+  const msg = (error.message ?? "").toLowerCase();
+  const code = error.code ?? "";
+  return (
+    code === "PGRST205" ||
+    code === "42P01" ||
+    msg.includes("patient_diary_metas") ||
+    msg.includes("patient_diary_guidelines") ||
+    msg.includes("schema cache")
+  );
+}
+
 export function normalizeCoachMetaBody(body: string) {
   return body.trim().slice(0, 500);
 }
