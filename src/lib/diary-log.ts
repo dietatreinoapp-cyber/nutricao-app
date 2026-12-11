@@ -22,6 +22,9 @@ export type MealLog = { id: string; meal_id: string | null; meal_name: string; s
 export type RecipeOption = RecipeInfo & { items: PlanItem[] };
 
 export const MAX_MEAL_OPTIONS = 3;
+/** Meal logs saved from the Água → Outras bebidas card (count in macros, hidden from refeições extras). */
+export const OTHER_DRINK_LOG_SOURCE = "other_drink";
+export const isOtherDrinkLog = (log: Pick<MealLog, "source">) => log.source === OTHER_DRINK_LOG_SOURCE;
 
 export function toLogItems(list: PlanItem[]): LogItem[] {
   return list.filter((i) => i.foods).map((i) => ({

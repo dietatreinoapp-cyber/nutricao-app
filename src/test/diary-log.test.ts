@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAddMealOption, recipeToLogItems, withRecipe } from "@/lib/diary-log";
+import { canAddMealOption, isOtherDrinkLog, OTHER_DRINK_LOG_SOURCE, recipeToLogItems, withRecipe } from "@/lib/diary-log";
 
 const food = { id: "food-1", name: "Frango", kcal: 165, carbs: 0, protein: 31, fat: 3.6, fiber: 0 };
 
@@ -11,6 +11,11 @@ describe("diary recipes and options", () => {
   it("marks added ingredients as part of the same recipe", () => {
     const [item] = withRecipe(recipeToLogItems({ id: "r", name: "R", items: [{ foods: food, grams: 100 }] }), { id: "r", name: "R", preparation: "Misture" });
     expect(item).toMatchObject({ recipe_id: "r", recipe_preparation: "Misture" });
+  });
+  it("identifies Outras bebidas logs by source", () => {
+    expect(OTHER_DRINK_LOG_SOURCE).toBe("other_drink");
+    expect(isOtherDrinkLog({ source: "other_drink" })).toBe(true);
+    expect(isOtherDrinkLog({ source: "custom" })).toBe(false);
   });
   it("allows at most three saved meal options", () => {
     expect(canAddMealOption(2)).toBe(true);
