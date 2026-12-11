@@ -2322,7 +2322,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
           <SelectTrigger
             className={cn(
               drinkFieldBox(),
-              "min-w-0 flex-1 text-[#191919]/60 dark:text-[#F5F1E8]/60 [&_svg]:text-[#191919]/60 dark:[&_svg]:text-[#F5F1E8]/60",
+              "min-w-[11.5rem] flex-[2] basis-[11.5rem] text-[#191919]/60 dark:text-[#F5F1E8]/60 [&_svg]:text-[#191919]/60 dark:[&_svg]:text-[#F5F1E8]/60",
             )}
           >
             <SelectValue placeholder="Bebida" />
