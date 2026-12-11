@@ -187,6 +187,7 @@ function Today() {
       )}
       {isLoading && <p className="text-muted-foreground">Carregando...</p>}
       <DiaryCarousel
+        fluidSlides={["historico"]}
         activeKey={tab === "metas" ? "peso" : tab}
         onChange={(key) => {
           setTab(key);

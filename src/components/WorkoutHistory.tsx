@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -162,7 +162,14 @@ function WorkoutEditor({
     })),
   );
   const [busy, setBusy] = useState(false);
-  const viewportStyle = useKeyboardViewport(true);
+  const keyboardBounds = useKeyboardViewport(true);
+  const dialogStyle: CSSProperties | undefined = keyboardBounds
+    ? {
+        top: (typeof window !== "undefined" ? window.visualViewport?.offsetTop ?? 0 : 0) + 12,
+        maxHeight: keyboardBounds.maxHeight,
+        transform: "translateX(-50%)",
+      }
+    : undefined;
   const clearInputZoom = () => {
     (document.activeElement as HTMLElement | null)?.blur();
     resetIosInputZoom();
@@ -339,7 +346,7 @@ function WorkoutEditor({
 
   return (
     <DialogContent
-      style={viewportStyle}
+      style={dialogStyle}
       className="flex max-h-[90dvh] max-w-2xl flex-col gap-4 overflow-hidden bg-card text-ink sm:rounded-2xl"
       onOpenAutoFocus={(event) => event.preventDefault()}
     >
