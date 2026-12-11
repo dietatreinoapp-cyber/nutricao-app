@@ -103,7 +103,91 @@ export type DiaryPatientMeta = {
   text: string;
   period: DiaryMetaPeriod;
   status: DiaryMetaStatus;
+  /** Definida pelo profissional no perfil do paciente (não entra no anel do carrossel). */
+  trainerDefined?: boolean;
 };
+
+export type PatientDiaryMetaRow = {
+  id: string;
+  category: DiaryMetaCategory;
+  period: DiaryMetaPeriod;
+  body: string;
+  sort_order: number;
+};
+
+export type PatientDiaryGuidelineRow = {
+  id: string;
+  category: DiaryMetaCategory;
+  body: string;
+  sort_order: number;
+};
+
+const MAX_COACH_METAS = 24;
+const MAX_COACH_GUIDELINES = 24;
+
+export function normalizeCoachMetaBody(body: string) {
+  return body.trim().slice(0, 500);
+}
+
+export function normalizeCoachGuidelineBody(body: string) {
+  return body.trim().slice(0, 4000);
+}
+
+/** Linhas não vazias para exibição em bullet list. */
+export function coachGuidelineBullets(body: string) {
+  return body
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+export function coachMetasToDiaryItems(rows: PatientDiaryMetaRow[]): DiaryPatientMeta[] {
+  return [...rows]
+    .sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id))
+    .map((row) => ({
+      id: `coach:${row.id}`,
+      category: row.category,
+      text: row.body.trim(),
+      period: row.period,
+      status: "pending" as const,
+      trainerDefined: true,
+    }));
+}
+
+export function mergeDiaryPatientMetas(
+  auto: { dieta: DiaryPatientMeta[]; treino: DiaryPatientMeta[] },
+  coach: { dieta: DiaryPatientMeta[]; treino: DiaryPatientMeta[] },
+) {
+  return {
+    dieta: [...auto.dieta, ...coach.dieta],
+    treino: [...auto.treino, ...coach.treino],
+  };
+}
+
+export type CoachMetaDraft = { id?: string; category: DiaryMetaCategory; period: DiaryMetaPeriod; body: string };
+export type CoachGuidelineDraft = { id?: string; category: DiaryMetaCategory; body: string };
+
+export function validateCoachMetasDraft(rows: CoachMetaDraft[]) {
+  if (rows.length > MAX_COACH_METAS) return `No máximo ${MAX_COACH_METAS} metas.`;
+  for (const row of rows) {
+    const body = normalizeCoachMetaBody(row.body);
+    if (!body) return "Preencha o texto de todas as metas ou remova a linha vazia.";
+    if (row.category !== "dieta" && row.category !== "treino") return "Categoria inválida.";
+    if (row.period !== "dia" && row.period !== "semana" && row.period !== "mês") return "Período inválido.";
+  }
+  return null;
+}
+
+export function validateCoachGuidelinesDraft(rows: CoachGuidelineDraft[]) {
+  if (rows.length > MAX_COACH_GUIDELINES) return `No máximo ${MAX_COACH_GUIDELINES} diretrizes.`;
+  for (const row of rows) {
+    const body = normalizeCoachGuidelineBody(row.body);
+    if (!body) return "Preencha o texto de todas as diretrizes ou remova a linha vazia.";
+    if (!coachGuidelineBullets(body).length) return "Cada diretriz precisa de ao menos uma linha.";
+    if (row.category !== "dieta" && row.category !== "treino") return "Categoria inválida.";
+  }
+  return null;
+}
 
 export type DiaryMetasContext = {
   today: string;
@@ -233,10 +317,13 @@ export function buildDiaryPatientMetas(ctx: DiaryMetasContext): { dieta: DiaryPa
 
 /** Totais da caixa Metas do carrossel a partir das metas ativas do diário. */
 export function diaryMetasCarouselStats(metas: { dieta: DiaryPatientMeta[]; treino: DiaryPatientMeta[] }) {
-  const dietDone = metas.dieta.filter((m) => m.status === "done").length;
-  const dietGoal = metas.dieta.length;
-  const workoutDone = metas.treino.filter((m) => m.status === "done").length;
-  const workoutGoal = metas.treino.length;
+  const tracked = (list: DiaryPatientMeta[]) => list.filter((m) => !m.trainerDefined);
+  const dieta = tracked(metas.dieta);
+  const treino = tracked(metas.treino);
+  const dietDone = dieta.filter((m) => m.status === "done").length;
+  const dietGoal = dieta.length;
+  const workoutDone = treino.filter((m) => m.status === "done").length;
+  const workoutGoal = treino.length;
   return {
     dietDone,
     dietGoal,

@@ -25,6 +25,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { supabase } from "@/integrations/supabase/client";
 import { DiaryHistoryCalendar } from "@/components/DiaryHistoryCalendar";
 import { DiaryPesoDiretrizesCard, DiaryPesoMetasCard, DiaryPesoProgressaoCard, DiaryStudentPanels, DiaryWeightCard, ExtraMealLogs, FullDietToggle, HydrationCard, MealCheckIn, OtherDrinksCard, SummaryPanel, WaterQuickAmountEditor, WeeklyMetasCard, WorkoutSection, useDayLogs } from "@/components/DiaryWidgets";
+import { WeightChart, WeightGoal } from "@/components/WeightTracking";
 import { dailyBaseGoal, diaryTargets, dayMonthLabel, relativeDayLabel, showDiaryTodayJumpButton, toISODate, waterGoalMl } from "@/lib/diary";
 import { warmPushServiceWorker } from "@/lib/push-client";
 import { PatientReminders } from "@/components/PatientReminders";
@@ -257,55 +258,38 @@ function Today() {
             key: "peso",
             icon: pesoIcon.url,
             label: "Peso",
-            content: (pagination: ReactNode) => (
+            content: (pagination: ReactNode) => {
+              const patientForChart = {
+                id: patient.id,
+                weight_kg: weightKg ?? (patient as { weight_kg?: number | null }).weight_kg ?? null,
+              };
+              const metasProps = {
+                patientId: patient.id,
+                date: iso,
+                serviceType: (patient as { service_type?: string | null }).service_type,
+                diet,
+                consumedToday: consumed,
+                mealsCount: meals.length,
+                todayWaterMl: day?.journal?.water_ml ?? 0,
+                waterGoalMl: waterGoalMl(
+                  (patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml,
+                  day?.journal?.water_goal_ml,
+                ),
+                weightKg: weightKg ?? null,
+                weightGoals: {
+                  weight_goal_target_kg: (patient as { weight_goal_target_kg?: number | null }).weight_goal_target_kg ?? null,
+                  weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
+                },
+              } as const;
+              return (
               <div className="space-y-4">
-                <WeeklyMetasCard
-                  patientId={patient.id}
-                  date={iso}
-                  serviceType={(patient as { service_type?: string | null }).service_type}
-                  diet={diet}
-                  consumedToday={consumed}
-                  mealsCount={meals.length}
-                  todayWaterMl={day?.journal?.water_ml ?? 0}
-                  waterGoalMl={waterGoalMl(
-                    (patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml,
-                    day?.journal?.water_goal_ml,
-                  )}
-                  weightKg={weightKg ?? null}
-                  weightGoals={{
-                    weight_goal_target_kg: (patient as { weight_goal_target_kg?: number | null }).weight_goal_target_kg ?? null,
-                    weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
-                  }}
-                />
+                <WeeklyMetasCard {...metasProps} />
+                <DiaryWeightCard patientId={patient.id} slidePanel />
+                <WeightGoal patient={patientForChart} canEdit={false} diary afterWeightCard />
                 <div className="origin-center scale-125 pt-1">{pagination}</div>
-                <DiaryWeightCard
-                  patientId={patient.id}
-                  slidePanel
-                  embedProgressChart
-                  patientForChart={{
-                    id: patient.id,
-                    weight_kg: weightKg ?? (patient as { weight_kg?: number | null }).weight_kg ?? null,
-                  }}
-                />
-                <DiaryPesoMetasCard
-                  patientId={patient.id}
-                  date={iso}
-                  serviceType={(patient as { service_type?: string | null }).service_type}
-                  diet={diet}
-                  consumedToday={consumed}
-                  mealsCount={meals.length}
-                  todayWaterMl={day?.journal?.water_ml ?? 0}
-                  waterGoalMl={waterGoalMl(
-                    (patient as { daily_water_goal_ml?: number | null }).daily_water_goal_ml,
-                    day?.journal?.water_goal_ml,
-                  )}
-                  weightKg={weightKg ?? null}
-                  weightGoals={{
-                    weight_goal_target_kg: (patient as { weight_goal_target_kg?: number | null }).weight_goal_target_kg ?? null,
-                    weight_goal_weekly_kg: (patient as { weight_goal_weekly_kg?: number | null }).weight_goal_weekly_kg ?? null,
-                  }}
-                />
-                <DiaryPesoDiretrizesCard diet={diet} />
+                <WeightChart patient={patientForChart} diary inSlide />
+                <DiaryPesoMetasCard {...metasProps} />
+                <DiaryPesoDiretrizesCard patientId={patient.id} diet={diet} />
                 <DiaryPesoProgressaoCard
                   patientId={patient.id}
                   patient={{
@@ -314,7 +298,8 @@ function Today() {
                   }}
                 />
               </div>
-            ),
+              );
+            },
           },
           { key: "historico", icon: notasIcon.url, label: "Histórico", content: (pagination: ReactNode) => <DiaryHistoryCalendar patientId={patient.id} selected={historyDate} onSelect={setHistoryDate} afterCalendar={pagination} /> },
         ] : []),
