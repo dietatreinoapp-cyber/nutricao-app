@@ -109,7 +109,7 @@ export function waterChartYTicks(maxMl: number) {
   return ticks;
 }
 
-/** Axis labels like "1.000 ml" (pt-BR thousands). */
+/** Axis labels like "1.000 ml" on one line (pt-BR thousands). */
 export function formatWaterChartYTick(ml: number) {
-  return `${ml.toLocaleString("pt-BR")} ml`;
+  return `${ml.toLocaleString("pt-BR")}\u00a0ml`;
 }
