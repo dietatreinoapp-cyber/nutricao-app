@@ -21,6 +21,11 @@ export function parsePlanNumber(raw: string, kind: "kcal" | "weight"): number | 
 const WEEKDAY = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
+/** "Hoje" jump control between diary day arrows when viewing a date 2+ days from today. */
+export function showDiaryTodayJumpButton(offset: number) {
+  return Math.abs(offset) >= 2;
+}
+
 /** Title shown for a date relative to today (offset in days). */
 export function relativeDayLabel(offset: number, date: Date): string {
   switch (offset) {
