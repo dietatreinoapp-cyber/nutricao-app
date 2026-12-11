@@ -27,9 +27,8 @@ export const clearReadPatientNotices = createServerFn({ method: "POST" })
     const { data: patient, error: patientError } = await context.supabase.from("patients").select("id").eq("user_id", context.userId).maybeSingle();
     if (patientError) throw patientError;
     if (!patient) return { cleared: 0 };
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const now = new Date().toISOString();
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await context.supabase
       .from("patient_notifications")
       .update({ resolved_at: now })
       .eq("patient_id", patient.id)

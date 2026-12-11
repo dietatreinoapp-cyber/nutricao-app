@@ -30,7 +30,7 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
   const { data: notices = [], isPending, isError, refetch } = useQuery({ queryKey: ["patient-notifications"], queryFn: () => fetchNotices(), refetchInterval: 30_000 });
   const read = useMutation({ mutationFn: markRead, onSuccess: () => qc.invalidateQueries({ queryKey: ["patient-notifications"] }), onError: () => toast.error("Não foi possível marcar o aviso como visualizado.") });
   const clearViewed = useMutation({
-    mutationFn: clearRead,
+    mutationFn: () => clearRead(),
     onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ["patient-notifications"] });
       if (result.cleared > 0) toast.success(result.cleared === 1 ? "1 notificação removida." : `${result.cleared} notificações removidas.`);
@@ -60,7 +60,7 @@ export function PatientHeaderActions({ onSignOut }: { onSignOut: () => void }) {
         <PopoverContent align="end" className="max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto text-sm">
           <p className="font-display font-medium">Notificações</p>
           {canClearViewed && (
-            <Button variant="ghost" size="sm" className="mt-2 h-auto px-0 text-xs text-muted-foreground underline" disabled={clearViewed.isPending} onClick={() => clearViewed.mutate({})}>
+            <Button variant="ghost" size="sm" className="mt-2 h-auto px-0 text-xs text-muted-foreground underline" disabled={clearViewed.isPending} onClick={() => clearViewed.mutate()}>
               Limpar visualizadas
             </Button>
           )}
