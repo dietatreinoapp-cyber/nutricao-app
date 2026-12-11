@@ -4,7 +4,7 @@ import { analyzeMealAudio, analyzeMealPhoto } from "@/lib/meal-photo.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { brandedLabel, foodTags } from "@/lib/branded-foods";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { householdMeasures } from "@/lib/household-measures";
 import { BadgeCheck, Camera, Check, ChevronDown, Loader2, Mic, Square, SquarePen, Droplets, Dumbbell, NotebookPen, Plus, Search, Star, Trash2, Undo2, X } from "lucide-react";
@@ -73,11 +73,13 @@ export function useDayLogs(patientId: string | undefined, date: string) {
 
 const useRefresh = (patientId: string, date: string) => {
   const qc = useQueryClient();
-  return () => {
+  return useCallback(() => {
     void qc.invalidateQueries({ queryKey: ["day-logs", patientId, date] });
     void qc.invalidateQueries({ queryKey: ["diary-patient-metas", patientId] });
     void qc.invalidateQueries({ queryKey: ["week-treinos", patientId] });
-  };
+    void qc.invalidateQueries({ queryKey: ["diary-history-days", patientId] });
+    void qc.invalidateQueries({ queryKey: ["diary-history-workouts", patientId, date] });
+  }, [qc, patientId, date]);
 };
 
 const diaryHeroCard = "overflow-hidden rounded-3xl bg-[#1D473B] p-6 dark:bg-[#F25830]";
@@ -1798,12 +1800,7 @@ function ManualWorkoutCard({
   date: string;
   weightKg: number | null;
 }) {
-  const qc = useQueryClient();
-  const refreshDay = useRefresh(patientId, date);
-  const refresh = () => {
-    refreshDay();
-    void qc.invalidateQueries({ queryKey: ["diary-history-workouts", patientId, date] });
-  };
+  const refresh = useRefresh(patientId, date);
   const [activity, setActivity] = useState("");
   const [minutes, setMinutes] = useState("");
   const [distanceM, setDistanceM] = useState("");
@@ -1981,6 +1978,11 @@ export function WorkoutSection({
 }) {
   const { workoutActive } = useTrainingEmbedChrome();
   const refresh = useRefresh(patientId, date);
+  const prevWorkoutActive = useRef(workoutActive);
+  useEffect(() => {
+    if (prevWorkoutActive.current && !workoutActive) refresh();
+    prevWorkoutActive.current = workoutActive;
+  }, [workoutActive, refresh]);
   const yesterday = prevISODate(date);
   const onDateChange = (_next: Date) => {
     refresh();
