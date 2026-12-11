@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fmt, macrosFor, sumMacros, type Macros } from "@/lib/nutrition";
 import { ACTIVITIES_MET, adjustedLogItems, billableMinutes, rescaleLoggedItem, remainingKcal, toISODate, workoutKcal } from "@/lib/diary";
@@ -2060,6 +2062,78 @@ function drinkFieldBox(className?: string) {
   );
 }
 
+/** Título Outras bebidas = text-xl (20px); nome da bebida 8px menor; totais 2px menores que o nome. */
+const otherDrinkRowNameClass = "font-display text-xs font-normal text-[#191919] dark:text-[#F5F1E8]";
+const otherDrinkRowStatsClass = "font-display text-[10px] font-normal leading-none";
+const otherDrinkRowQtyClass = "text-[#1D473B] dark:text-[#337d68]";
+const otherDrinkRowKcalClass = "text-[#F25830] dark:text-[#337d68]";
+
+function OtherDrinksBeveragePicker({
+  options,
+  value,
+  onChange,
+  triggerClassName,
+}: {
+  options: DrinkFood[];
+  value: string;
+  onChange: (id: string) => void;
+  triggerClassName?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((f) => f.id === value);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          role="combobox"
+          aria-expanded={open}
+          aria-label="Escolher bebida"
+          className={cn(
+            drinkFieldBox(),
+            "flex min-w-[11.5rem] flex-[2] basis-[11.5rem] items-center justify-between gap-2 px-3 text-left font-sans text-sm",
+            !selected && "text-[#191919]/60 dark:text-[#F5F1E8]/60",
+            selected && "text-[#191919] dark:text-[#F5F1E8]",
+            triggerClassName,
+          )}
+        >
+          <span className="truncate">{selected?.name ?? "Bebida"}</span>
+          <ChevronDown className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="w-[min(100vw-2.5rem,var(--radix-popover-trigger-width))] border-[#4e5e59] bg-[#fdfbf8] p-0 dark:border-[#51322c] dark:bg-[#2b2b2b]"
+        align="start"
+      >
+        <Command className="bg-transparent">
+          <CommandInput
+            placeholder="Buscar bebida"
+            className="font-sans text-base text-ink placeholder:text-[#4e5e59]/60 dark:placeholder:text-[#F5F1E8]/60"
+          />
+          <CommandList>
+            <CommandEmpty className="font-sans text-sm text-[#4e5e59] dark:text-[#965d52]">Nenhuma bebida encontrada.</CommandEmpty>
+            <CommandGroup>
+              {options.map((f) => (
+                <CommandItem
+                  key={f.id}
+                  value={f.name}
+                  className="font-sans text-sm text-ink dark:text-[#F5F1E8]"
+                  onSelect={() => {
+                    onChange(f.id);
+                    setOpen(false);
+                  }}
+                >
+                  {f.name}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function OtherDrinksSearchDialog({
   open,
   onOpenChange,
@@ -2280,7 +2354,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
         <ul className="mt-4 divide-y divide-[#4e5e59] rounded-lg dark:divide-[#51322c] [&>li:first-child]:pt-0 [&>li]:py-3">
           {rows.map((row) => (
             <li key={row.foodId} className="flex flex-wrap items-center gap-2 gap-y-2">
-              <span className="min-w-0 flex-1 font-display text-base font-normal text-[#191919] dark:text-[#F5F1E8]">{row.name}</span>
+              <span className={cn(otherDrinkRowNameClass, "min-w-0 shrink-0 max-w-[42%] truncate sm:max-w-[9rem]")}>{row.name}</span>
               <input
                 aria-label={`Adicionar ml de ${row.name}`}
                 inputMode="numeric"
@@ -2295,22 +2369,23 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
                 }}
                 className={cn(drinkFieldBox(), "w-[4.25rem] text-center text-[#4e5e59] placeholder:text-[#4e5e59]/60 dark:text-[#F5F1E8] dark:placeholder:text-[#F5F1E8]/60")}
               />
-              <span
-                className={cn(
-                  "font-display text-sm font-normal",
-                  row.ml > 0 ? "text-[#1D473B] dark:text-[#337d68]" : "text-[#1D473B]/60 dark:text-[#337d68]/60",
-                )}
-              >
+              <span className={cn(otherDrinkRowStatsClass, otherDrinkRowQtyClass, !row.ml && "opacity-60")}>
                 {Math.round(row.ml)}ml ·{" "}
-                <span className="text-[#F25830] dark:text-[#337d68]">{fmt(row.kcal, 0)} kcal</span>
+                <span className={otherDrinkRowKcalClass}>{fmt(row.kcal, 0)} kcal</span>
               </span>
               <button
                 type="button"
                 aria-label={row.favorite ? "Remover dos favoritos" : "Favoritar bebida"}
                 onClick={() => void toggleFavorite(row.foodId)}
-                className="ml-auto text-[#1D473B] dark:text-[#F25830]"
+                className={cn("ml-auto", row.favorite ? otherDrinkRowQtyClass : "text-[#1D473B] dark:text-[#F25830]")}
               >
-                <Star className={cn("h-6 w-6", row.favorite && "fill-current")} />
+                <Star
+                  className={cn(
+                    "h-6 w-6",
+                    row.favorite ? "fill-current stroke-current" : "fill-none stroke-current",
+                  )}
+                  strokeWidth={row.favorite ? 0 : 2}
+                />
               </button>
             </li>
           ))}
@@ -2318,23 +2393,7 @@ export function OtherDrinksCard({ patientId, date, logs }: { patientId: string; 
       )}
 
       <div className={cn("flex flex-wrap items-center gap-2", rows.length ? "mt-4" : "mt-4")}>
-        <Select value={draftFoodId || undefined} onValueChange={setDraftFoodId}>
-          <SelectTrigger
-            className={cn(
-              drinkFieldBox(),
-              "min-w-[11.5rem] flex-[2] basis-[11.5rem] text-[#191919]/60 dark:text-[#F5F1E8]/60 [&_svg]:text-[#191919]/60 dark:[&_svg]:text-[#F5F1E8]/60",
-            )}
-          >
-            <SelectValue placeholder="Bebida" />
-          </SelectTrigger>
-          <SelectContent className="max-h-60 border-[#4e5e59] bg-[#fdfbf8] dark:border-[#51322c] dark:bg-[#2b2b2b]">
-            {selectOptions.map((f) => (
-              <SelectItem key={f.id} value={f.id} className="font-sans text-sm">
-                {f.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <OtherDrinksBeveragePicker options={selectOptions} value={draftFoodId} onChange={setDraftFoodId} />
         <input
           aria-label="Quantidade em ml"
           inputMode="numeric"
