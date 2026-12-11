@@ -4,7 +4,7 @@ import { analyzeMealAudio, analyzeMealPhoto } from "@/lib/meal-photo.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { brandedLabel, foodTags } from "@/lib/branded-foods";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { householdMeasures } from "@/lib/household-measures";
 import { BadgeCheck, Camera, Check, ChevronDown, Loader2, Mic, Square, SquarePen, Droplets, Dumbbell, NotebookPen, Plus, Search, Star, Trash2, Undo2, X } from "lucide-react";
@@ -2448,27 +2448,25 @@ export function HydrationCard({ patientId, date, water, goal }: { patientId: str
   const [quickAddMarked, setQuickAddMarked] = useState(false);
   const [quickDraft, setQuickDraft] = useState("");
   const quickInputRef = useRef<HTMLInputElement>(null);
-  const quickEditScrollRef = useRef<number | null>(null);
   useEffect(() => setAdded([]), [date]);
   useEffect(() => {
     const openQuickEdit = () => {
       setQuickDraft(String(quickMl));
       setQuickAddMarked(true);
-      setEditingQuick(false);
+      setEditingQuick(true);
       document.querySelector('[data-tour="agua-card"]')?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      if (quickEditScrollRef.current != null) window.clearTimeout(quickEditScrollRef.current);
-      quickEditScrollRef.current = window.setTimeout(() => {
-        quickEditScrollRef.current = null;
-        setEditingQuick(true);
-        window.requestAnimationFrame(() => quickInputRef.current?.focus());
-      }, 320);
     };
     window.addEventListener(WATER_QUICK_EDIT_EVT, openQuickEdit);
-    return () => {
-      window.removeEventListener(WATER_QUICK_EDIT_EVT, openQuickEdit);
-      if (quickEditScrollRef.current != null) window.clearTimeout(quickEditScrollRef.current);
-    };
+    return () => window.removeEventListener(WATER_QUICK_EDIT_EVT, openQuickEdit);
   }, [quickMl]);
+  useLayoutEffect(() => {
+    if (!editingQuick) return;
+    const input = quickInputRef.current;
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+  }, [editingQuick]);
   const set = async (v: number) => {
     try { await upsertJournal(patientId, date, { water_ml: Math.max(0, v) }); refresh(); } catch (e) { toast.error((e as Error).message); }
   };
@@ -2518,8 +2516,11 @@ export function HydrationCard({ patientId, date, water, goal }: { patientId: str
           {editingQuick ? (
             <input
               ref={quickInputRef}
+              autoFocus
               aria-label="Quantidade do botão rápido em ml"
               inputMode="numeric"
+              pattern="[0-9]*"
+              enterKeyHint="done"
               value={quickDraft}
               onChange={(e) => setQuickDraft(e.target.value.replace(/[^0-9]/g, ""))}
               onKeyDown={(e) => {
