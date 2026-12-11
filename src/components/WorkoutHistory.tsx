@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ACTIVITIES_MET, importedWorkoutMet, toISODate } from "@/lib/diary";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 import { resetIosInputZoom } from "@/lib/ios-input-zoom";
+import { cn } from "@/lib/utils";
 import {
   cardioPace,
   editedWorkoutKcal,
@@ -122,16 +123,62 @@ function ActivitySelect({
   );
 }
 
+/** Full visual viewport on small screens (Histórico slide scroll + iOS visualViewport). */
+function useMobileHistoryWorkoutDialogStyle(enabled: boolean): CSSProperties | undefined {
+  const [style, setStyle] = useState<CSSProperties>();
+  const [mobile, setMobile] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const apply = () => setMobile(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || !mobile) {
+      setStyle(undefined);
+      return;
+    }
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      setStyle({
+        top: viewport.offsetTop,
+        left: viewport.offsetLeft,
+        width: viewport.width,
+        height: viewport.height,
+        maxHeight: viewport.height,
+        maxWidth: viewport.width,
+        transform: "none",
+      });
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, [enabled, mobile]);
+
+  return enabled && mobile ? style : undefined;
+}
+
 function WorkoutEditor({
   patientId,
   group,
   onCancel,
   onSaved,
+  variant = "default",
 }: {
   patientId: string;
   group: WorkoutGroup;
   onCancel: () => void;
   onSaved: (date: string) => void;
+  variant?: "default" | "historySheet";
 }) {
   const main = group.main;
   const mainIsCardio = !strength(main);
@@ -162,7 +209,9 @@ function WorkoutEditor({
     })),
   );
   const [busy, setBusy] = useState(false);
-  const viewportStyle = useKeyboardViewport(true);
+  const centeredStyle = useKeyboardViewport(true);
+  const historyMobileStyle = useMobileHistoryWorkoutDialogStyle(variant === "historySheet");
+  const dialogStyle = historyMobileStyle ?? centeredStyle;
   const clearInputZoom = () => {
     (document.activeElement as HTMLElement | null)?.blur();
     resetIosInputZoom();
@@ -339,8 +388,12 @@ function WorkoutEditor({
 
   return (
     <DialogContent
-      style={viewportStyle}
-      className="flex max-h-[90dvh] max-w-2xl flex-col gap-4 overflow-hidden bg-card text-ink sm:rounded-2xl"
+      style={dialogStyle}
+      className={cn(
+        "flex max-h-[90dvh] w-full max-w-2xl flex-col gap-4 overflow-hidden bg-card text-ink sm:rounded-2xl",
+        variant === "historySheet" &&
+          "max-sm:max-h-none max-sm:max-w-none max-sm:overflow-x-hidden max-sm:rounded-none max-sm:border-0 max-sm:p-4 max-sm:pt-[max(1rem,env(safe-area-inset-top))] max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]",
+      )}
       onOpenAutoFocus={(event) => event.preventDefault()}
     >
       <DialogHeader className="shrink-0">
@@ -919,6 +972,7 @@ export function WorkoutSheet({
         {editing && (
           <WorkoutEditor
             key={editing.key}
+            variant="historySheet"
             patientId={patientId}
             group={editing}
             onCancel={() => setEditingKey(null)}
