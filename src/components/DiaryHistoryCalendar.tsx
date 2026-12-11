@@ -210,6 +210,12 @@ function HistoryBox({ title, children }: { title: string; children?: React.React
 
 const EDIT_WINDOW_MS = 48 * 60 * 60 * 1000;
 const fmt = (n: number) => Math.round(n).toLocaleString("pt-BR");
+
+function historyMealTitle(name: string) {
+  const trimmed = name.trim();
+  if (!trimmed) return trimmed;
+  return trimmed.charAt(0).toLocaleUpperCase("pt-BR") + trimmed.slice(1);
+}
 type SheetLog = {
   id: string;
   meal_name: string;
@@ -331,7 +337,7 @@ function DietSheet({
             className="border-b border-[#4e5e59] py-3 first:pt-0 dark:border-[#51322c]"
           >
             <h3 className="font-display text-base font-medium text-[#1D473B] dark:text-[#337d68]">
-              {m.meal_name}
+              {historyMealTitle(m.meal_name)}
             </h3>
             <ul className="mt-1 space-y-0.5">
               {m.items.map((i, idx) => (
